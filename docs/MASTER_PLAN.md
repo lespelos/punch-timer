@@ -1,0 +1,167 @@
+# PunchTimer — Master Plan
+
+> **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
+> Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
+
+**Current phase: Phase 0 — Scaffolding & CI (not started)**
+_Last updated: 2026-07-16_
+
+---
+
+## 1. Vision & USP
+
+An Android interval timer (boxing / HIIT / Tabata) built for athletes who train with music.
+
+**The differentiator:** PunchTimer intelligently controls the phone's music player (Spotify, Deezer, YouTube Music, …):
+
+- **Auto pause/resume** — music pauses during rest and resumes on work phases (or the inverse, per user preference).
+- **Ducking** — music volume politely lowers during audio cues (T-10s warning, gong, transition bips) via `AudioFocusRequest`.
+- Later: deep player integrations (Deezer, then Spotify) — pick playlists in-app, different music for work vs rest, skip track at round change.
+
+**Business model:** freemium — free with ads (banner + end-of-workout interstitial), one-time Premium unlock (~€2.99) removes them.
+
+## 2. Product scope — screen inventory
+
+| Screen | Phase | Purpose |
+|---|---|---|
+| Home / workout setup | 3 (MVP) | Rounds, work/rest durations, prep countdown; start button |
+| Timer (active workout) | 3 (MVP) | Big countdown, round X/Y, phase colors (work=red, rest=green, prep=amber), pause/skip/stop, music-status indicator |
+| Music & sound settings | 3 (MVP) | Music behavior (pause-on-rest / pause-on-work / duck-only / off), cue sounds, warning offset |
+| Workout complete / summary | 3 basic, 7–8 full | Session stats; later hosts interstitial ad + In-App Review trigger |
+| Onboarding (first run) | 4 | Explain music USP, request notification permission |
+| Settings (app-wide) | 4 | Theme, language, keep-screen-on, haptics, TTS announcements |
+| Presets library | 5 | Built-in templates (Boxing, Tabata, HIIT) + user presets |
+| Preset editor | 5 | Create/edit presets; stretch: per-round durations |
+| History / stats | 5 | Workout log, totals, streaks |
+| Premium / paywall | 7 | One-time purchase, restore |
+| About / licenses / privacy | 8 | Play Store requirements |
+
+## 3. Architecture
+
+Kotlin · Jetpack Compose (Material 3) · Hilt · DataStore (MVP) → Room (Phase 5) · minSdk 26 / targetSdk latest · version catalog · Detekt + ktlint.
+
+Single Gradle module to start, package-per-feature (extract modules later only if needed):
+
+```
+app/
+├── core/
+│   ├── timer/        TimerEngine: pure-Kotlin coroutine state machine
+│   │                 (Prep → Work → Rest → … → Done) — zero Android deps, fully unit-tested
+│   ├── audio/        CueSoundPlayer (SoundPool, res/raw gong/bips)
+│   │                 MusicController interface + MediaKeyMusicController impl
+│   └── data/         SettingsRepository (DataStore): workout config + music behavior
+├── service/          WorkoutService: Foreground Service (mediaPlayback type), START_STICKY,
+│                     owns TimerEngine, live notification, writes WorkoutStateRepository
+├── ui/               Compose screens + MVVM ViewModels observing StateFlows
+└── di/               Hilt modules
+```
+
+**Key decisions:**
+
+- **`TimerEngine` is pure Kotlin.** All timing logic (transitions, warning triggers, round counting, pause/resume/skip) is JVM-unit-testable; the service is a thin host.
+- **Doze-proof timing:** remaining time computed from `elapsedRealtime` deltas, never tick counting.
+- **`MusicController` is an interface from day 1** — `onPhaseChange(phase)`, `duck()`, `unduck()`. MVP ships `MediaKeyMusicController` (`AudioManager.dispatchMediaKeyEvent`); known fallback if key events prove unreliable: `MediaSessionManager` + notification-listener permission (decided by Phase 1 spike). Deezer/Spotify controllers implement the same contract later.
+- **Single source of truth:** `WorkoutStateRepository` singleton with `StateFlow<WorkoutState>`; service writes, UI + notification render. Process-death safe.
+- **Notification:** persistent, lock-screen visible, `PendingIntent` with `FLAG_SINGLE_TOP` to reopen the app.
+
+## 4. Roadmap
+
+Status legend: ⬜ not started · 🟡 in progress · ✅ done. One epic issue per phase; task breakdown happens inside the issue when the phase starts.
+
+### Phase 0 — Scaffolding & CI ⬜ _(tracked in this plan, no issue)_
+Android project (Kotlin, Compose, Hilt, version catalog), Detekt + ktlint, GitHub Actions (build + unit tests + lint on PR, debug APK artifact), README with build instructions.
+**Exit:** CI green on a hello-world Compose app.
+
+### Phase 1 — Music-control spike ⬜ — [#1](https://github.com/lespelos/punch-timer/issues/1)
+Throwaway prototype sending play/pause/duck to real players (Spotify, Deezer, YouTube Music) on a physical device. Tests media key events vs `MediaSessionManager` fallback, ducking, locked-screen behavior.
+**Exit:** per-player compatibility table + mechanism decision recorded in the decision log.
+
+### Phase 2 — Timer engine & foreground service ⬜ — [#2](https://github.com/lespelos/punch-timer/issues/2)
+`TimerEngine` with exhaustive unit tests, `WorkoutService` + live notification with actions, `SoundPool` cues, `WorkoutStateRepository`.
+**Exit:** accurate full workout with screen locked; engine test suite green in CI.
+
+### Phase 3 — MVP UI & integration → **v0.1** 🎯 ⬜ — [#3](https://github.com/lespelos/punch-timer/issues/3)
+Home/config (DataStore), Timer screen, music & sound settings, basic completion screen; `MusicController` wired to phase changes.
+**Exit:** sideloaded APK used for a real training session; music pauses/resumes/ducks per settings.
+
+### Phase 4 — Robustness & polish → **v0.2** ⬜ — [#4](https://github.com/lespelos/punch-timer/issues/4)
+Audio-focus loss (calls), Android 13+ notification permission flow, process-death restore, keep-screen-on, haptics, optional TTS announcements, onboarding, app-wide settings, instrumented service-lifecycle tests.
+**Exit:** workout survives lock/call/swipe-away/low-memory kill; clean fresh-install flow.
+
+### Phase 5 — Presets & history → **v0.3** ⬜ — [#5](https://github.com/lespelos/punch-timer/issues/5)
+Room; presets library + editor with built-in templates (Boxing 3/1×12, Tabata 20/10×8, HIIT 40/20×10); history & stats screen.
+**Exit:** workout from any preset in ≤2 taps; history records sessions.
+
+### Phase 6 — Monitoring (Datadog) ⬜ — [#6](https://github.com/lespelos/punch-timer/issues/6)
+Datadog Android SDK: RUM (screens + custom actions `workout_started` / `workout_completed` / `music_control_failed`), crash reporting, service logs; dashboard + crash-free-rate monitor; debug/release env split; no PII.
+**Exit:** release-build crashes and sessions visible in Datadog; dashboard + monitor live.
+
+### Phase 7 — Monetization ⬜ — [#7](https://github.com/lespelos/punch-timer/issues/7)
+AdMob (banner on home; interstitial only on completion screen), Play Billing one-time Premium unlock with `acknowledgePurchase` + restore, paywall screen, GDPR/UMP consent, premium state as global StateFlow gating ad composables.
+**Exit:** test purchase removes ads instantly and survives reinstall; no ad ever interrupts a workout.
+
+### Phase 8 — Play Store launch → **v1.0** 🚀 ⬜ — [#8](https://github.com/lespelos/punch-timer/issues/8)
+Signing + Play Console, privacy policy + data-safety form (Datadog/AdMob disclosures), ASO listing (FR + EN, then top-10 languages; screenshot #2 shows music control), In-App Review API (after 3rd/15th/50th completed workout), CI release pipeline (tag → signed AAB → internal track), staged rollout.
+**Exit:** live on production track; release reproducible from a git tag.
+
+### Phase 9 — Deezer integration ⬜ — [#9](https://github.com/lespelos/punch-timer/issues/9)
+**Feasibility gate first** (SDK deprecated, API access tightened — see risk register). If viable: OAuth, in-app playlist selection, per-phase playlists, track skip; `DeezerMusicController`. If closed: record decision, swap with Phase 10.
+
+### Phase 10 — Spotify integration ⬜ — [#10](https://github.com/lespelos/punch-timer/issues/10)
+App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists, skip on round change; `SpotifyMusicController`; graceful degradation for non-Premium Spotify users.
+
+## 5. Ideas backlog (unscheduled)
+
+- Combo caller: audio callouts of punch combinations during work phases
+- Wear OS companion (glanceable timer + haptic cues on the wrist)
+- Home-screen widget (quick-start last preset)
+- Health Connect: record workouts as exercise sessions
+- Bluetooth heart-rate monitor support (zones on the timer screen)
+- TV cast / big-screen gym mode
+- Tablet / landscape layout
+- Interval voice coaching packs (sold as IAP?)
+- Shareable workout summary image (social)
+
+## 6. Risk register
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Media key events ignored by some players / OEMs (esp. when player was killed) | USP broken | Phase 1 spike with compatibility table; fallback = `MediaSessionManager` + notification-listener permission; last resort = per-player deep integrations |
+| Deezer API/SDK effectively closed to new apps | Phase 9 dead | Time-boxed feasibility gate before any build work; swap order with Spotify |
+| Doze / OEM battery killers (Xiaomi, Samsung) throttle the service | Timer drifts or dies mid-round | Foreground service + `elapsedRealtime` math; test on aggressive OEMs; dontkillmyapp guidance in onboarding if needed |
+| Spotify App Remote requires Spotify Premium for on-demand playback | Phase 10 degraded for free users | Graceful fallback to control-only mode + clear messaging |
+| Google Play new-account testing requirements (12 testers / 14 days) delay launch | v1.0 slips | Check account status early in Phase 8; recruit testers ahead of time |
+| AdMob policy: ads near "accidental click" surfaces / interstitial timing | Account warnings | Interstitial only on completion screen; banner only on home |
+| Billing edge cases (`acknowledgePurchase` missed → auto-refund) | Lost revenue | Acknowledge in purchase flow + reconciliation on app start |
+
+## 7. Decision log
+
+| Date | Decision |
+|---|---|
+| 2026-07-16 | MVP (v0.1) = timer + music control, sideloaded, no ads/billing. Store-ready features deferred to later phases. |
+| 2026-07-16 | English everywhere (docs, code, issues); Play Store listing localized separately. |
+| 2026-07-16 | v0.1 = single configurable workout persisted with DataStore; named presets deferred to Phase 5 (Room). |
+| 2026-07-16 | Monitoring stack = Datadog RUM + Logs (not Firebase). |
+| 2026-07-16 | Music-control risk addressed by a throwaway spike (Phase 1) before building the timer. |
+| 2026-07-16 | Music selection: MVP is control-only and player-agnostic; deep integrations later — Deezer first (feasibility-gated), then Spotify. `MusicController` abstraction from day 1. |
+| 2026-07-16 | Issue tracking = one epic issue per phase (#1–#10); task breakdown inside the issue when the phase starts. Phase 0 tracked in this plan only. |
+
+## 8. Monetization & ASO summary
+
+From the brief (authoritative details there; listed here for roadmap traceability):
+
+- **Free tier:** AdMob banner (home screen, bottom) + interstitial strictly on the completion screen.
+- **Premium:** one-time unlock ~€2.99 via Play Billing; hides all ads; status checked at launch, exposed as global StateFlow.
+- **ASO:** store name "PunchTimer - Minuteur Boxe & Musique" (per-locale variants), display name "PunchTimer"; short description leads with the music-control USP; screenshot #2 demonstrates music control; listing localized in top 10 languages.
+- **Ratings:** In-App Review API on the completion screen after the 3rd, 15th and 50th completed workout — never at startup.
+- **Package:** `com.<domain>.punchtimer` (finalize domain in Phase 0).
+
+## 9. Update protocol
+
+This plan must stay current. In the **same PR/commit** as the work itself:
+
+1. **Phase transitions** — update the status marker and the "Current phase" line; close the epic issue when its exit criteria are checked.
+2. **Decisions** — any choice that changes scope, architecture, or ordering gets a dated row in the decision log (including spike outcomes and feasibility findings).
+3. **New ideas** — go to the ideas backlog, never into the current phase. Promoting a backlog item = new phase or epic issue + decision-log entry.
+4. **Risks** — add newly discovered risks; note mitigations that proved out or failed.
+5. **Dogfooding feedback** (Phase 3+) — record findings that change the roadmap as decisions or backlog items.
