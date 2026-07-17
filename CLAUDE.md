@@ -26,4 +26,8 @@ Update `docs/MASTER_PLAN.md` **in the same PR/commit** as the work:
 
 ## Build & test
 
-_To be filled in Phase 0 (project scaffolding) — record the exact Gradle commands here once they exist._
+- `./gradlew assembleDebug` — debug APK (`app/build/outputs/apk/debug/`)
+- `./gradlew testDebugUnitTest` — JVM unit tests
+- `./gradlew ktlintCheck detekt` — static analysis; `./gradlew ktlintFormat` auto-fixes style
+- Needs `local.properties` with `sdk.dir` (on this machine: `/opt/android-sdk`). Never commit it.
+- This machine has 2 GB RAM — do not raise Gradle heap settings in `gradle.properties`; give first builds a 600000 ms timeout.

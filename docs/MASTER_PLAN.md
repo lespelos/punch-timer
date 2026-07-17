@@ -3,8 +3,8 @@
 > **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
-**Current phase: Phase 0 — Scaffolding & CI (not started)**
-_Last updated: 2026-07-16_
+**Current phase: Phase 1 — Music-control spike (not started)**
+_Last updated: 2026-07-17_
 
 ---
 
@@ -68,7 +68,7 @@ app/
 
 Status legend: ⬜ not started · 🟡 in progress · ✅ done. One epic issue per phase; task breakdown happens inside the issue when the phase starts.
 
-### Phase 0 — Scaffolding & CI ⬜ _(tracked in this plan, no issue)_
+### Phase 0 — Scaffolding & CI ✅ _(tracked in this plan, no issue)_
 Android project (Kotlin, Compose, Hilt, version catalog), Detekt + ktlint, GitHub Actions (build + unit tests + lint on PR, debug APK artifact), README with build instructions.
 **Exit:** CI green on a hello-world Compose app.
 
@@ -145,6 +145,8 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | 2026-07-16 | Music-control risk addressed by a throwaway spike (Phase 1) before building the timer. |
 | 2026-07-16 | Music selection: MVP is control-only and player-agnostic; deep integrations later — Deezer first (feasibility-gated), then Spotify. `MusicController` abstraction from day 1. |
 | 2026-07-16 | Issue tracking = one epic issue per phase (#1–#10); task breakdown inside the issue when the phase starts. Phase 0 tracked in this plan only. |
+| 2026-07-17 | Application ID = `io.github.lespelos.punchtimer` (GitHub-based reverse domain; no owned domain needed). |
+| 2026-07-17 | Toolchain pinned: Kotlin 2.0.21, AGP 8.7.3, Gradle 8.10.2, Compose BOM 2024.12.01, Hilt 2.52 (KSP), JUnit 4, Detekt + ktlint. Versions managed in `gradle/libs.versions.toml`. |
 
 ## 8. Monetization & ASO summary
 
@@ -154,7 +156,7 @@ From the brief (authoritative details there; listed here for roadmap traceabilit
 - **Premium:** one-time unlock ~€2.99 via Play Billing; hides all ads; status checked at launch, exposed as global StateFlow.
 - **ASO:** store name "PunchTimer - Minuteur Boxe & Musique" (per-locale variants), display name "PunchTimer"; short description leads with the music-control USP; screenshot #2 demonstrates music control; listing localized in top 10 languages.
 - **Ratings:** In-App Review API on the completion screen after the 3rd, 15th and 50th completed workout — never at startup.
-- **Package:** `com.<domain>.punchtimer` (finalize domain in Phase 0).
+- **Package:** `io.github.lespelos.punchtimer` (finalized in Phase 0 — see decision log).
 
 ## 9. Update protocol
 
