@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew ktlintCheck detekt testDebugUnitTest assembleDebug)",
+      "Bash(./gradlew ktlintCheck detekt assembleDebug)",
+      "Bash(./gradlew assembleDebug)",
+      "Bash(./gradlew testDebugUnitTest)",
+      "Bash(./gradlew ktlintCheck detekt)",
+      "Bash(./gradlew ktlintCheck)",
+      "Bash(git merge-base *)",
+      "Bash(gradle -v)",
+      "Bash(java -version)",
+      "Bash(./gradlew help *)"
+    ]
+  }
+}
