@@ -229,12 +229,14 @@ import android.view.KeyEvent
 import androidx.compose.runtime.mutableStateListOf
 
 class MusicSpikeViewModel(private val appContext: Context) {
-
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     val log = mutableStateListOf<String>()
 
-    fun sendMediaKey(keyCode: Int, label: String) {
+    fun sendMediaKey(
+        keyCode: Int,
+        label: String,
+    ) {
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         appendLog("A: dispatched $label")
@@ -262,7 +264,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -400,7 +401,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 
 class MusicSpikeViewModel(private val appContext: Context) {
-
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mediaSessionManager =
         appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -410,7 +410,10 @@ class MusicSpikeViewModel(private val appContext: Context) {
     val sessions = mutableStateListOf<MediaController>()
     val selectedSessionIndex = mutableStateOf(-1)
 
-    fun sendMediaKey(keyCode: Int, label: String) {
+    fun sendMediaKey(
+        keyCode: Int,
+        label: String,
+    ) {
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         appendLog("A: dispatched $label")
@@ -434,7 +437,10 @@ class MusicSpikeViewModel(private val appContext: Context) {
         }
     }
 
-    fun sendTransportCommand(label: String, command: (MediaController) -> Unit) {
+    fun sendTransportCommand(
+        label: String,
+        command: (MediaController) -> Unit,
+    ) {
         val session = sessions.getOrNull(selectedSessionIndex.value)
         if (session == null) {
             appendLog("B: no session selected")
@@ -467,7 +473,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -527,7 +532,10 @@ private fun MechanismASection(viewModel: MusicSpikeViewModel) {
 }
 
 @Composable
-private fun MechanismBSection(viewModel: MusicSpikeViewModel, context: Context) {
+private fun MechanismBSection(
+    viewModel: MusicSpikeViewModel,
+    context: Context,
+) {
     SectionHeader("Mechanism B — MediaSessionManager")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { context.startActivity(viewModel.openNotificationAccessSettings()) }) {
@@ -714,7 +722,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 
 class MusicSpikeViewModel(private val appContext: Context) {
-
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mediaSessionManager =
         appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -730,7 +737,10 @@ class MusicSpikeViewModel(private val appContext: Context) {
             appendLog("Duck: focus changed to ${audioFocusChangeName(change)}")
         }
 
-    fun sendMediaKey(keyCode: Int, label: String) {
+    fun sendMediaKey(
+        keyCode: Int,
+        label: String,
+    ) {
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         appendLog("A: dispatched $label")
@@ -754,7 +764,10 @@ class MusicSpikeViewModel(private val appContext: Context) {
         }
     }
 
-    fun sendTransportCommand(label: String, command: (MediaController) -> Unit) {
+    fun sendTransportCommand(
+        label: String,
+        command: (MediaController) -> Unit,
+    ) {
         val session = sessions.getOrNull(selectedSessionIndex.value)
         if (session == null) {
             appendLog("B: no session selected")
@@ -812,7 +825,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -873,7 +885,10 @@ private fun MechanismASection(viewModel: MusicSpikeViewModel) {
 }
 
 @Composable
-private fun MechanismBSection(viewModel: MusicSpikeViewModel, context: Context) {
+private fun MechanismBSection(
+    viewModel: MusicSpikeViewModel,
+    context: Context,
+) {
     SectionHeader("Mechanism B — MediaSessionManager")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { context.startActivity(viewModel.openNotificationAccessSettings()) }) {

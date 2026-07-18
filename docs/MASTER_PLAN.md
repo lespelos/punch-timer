@@ -3,8 +3,8 @@
 > **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
-**Current phase: Phase 1 — Music-control spike (not started)**
-_Last updated: 2026-07-17_
+**Current phase: Phase 2 — Timer engine & foreground service (not started)**
+_Last updated: 2026-07-18_
 
 ---
 
@@ -72,7 +72,7 @@ Status legend: ⬜ not started · 🟡 in progress · ✅ done. One epic issue p
 Android project (Kotlin, Compose, Hilt, version catalog), Detekt + ktlint, GitHub Actions (build + unit tests + lint on PR, debug APK artifact), README with build instructions.
 **Exit:** CI green on a hello-world Compose app.
 
-### Phase 1 — Music-control spike ⬜ — [#1](https://github.com/lespelos/punch-timer/issues/1)
+### Phase 1 — Music-control spike ✅ — [#1](https://github.com/lespelos/punch-timer/issues/1)
 Throwaway prototype sending play/pause/duck to real players (Spotify, Deezer, YouTube Music) on a physical device. Tests media key events vs `MediaSessionManager` fallback, ducking, locked-screen behavior.
 **Exit:** per-player compatibility table + mechanism decision recorded in the decision log.
 
@@ -126,7 +126,8 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Media key events ignored by some players / OEMs (esp. when player was killed) | USP broken | Phase 1 spike with compatibility table; fallback = `MediaSessionManager` + notification-listener permission; last resort = per-player deep integrations |
+| Media key events ignored by some players / OEMs (esp. when player was killed) | USP broken | Phase 1 spike (2026-07-18, Pixel 10 Pro/Android 17) confirmed both media-key dispatch and `MediaSessionManager` reliable for Spotify/Deezer in foreground/backgrounded/killed states — see `docs/phase1-music-spike-results.md`. Screen-locked/Doze and other OEMs/devices not yet verified — residual risk; `MediaSessionManager` fallback confirmed viable if issues surface later |
+| YouTube Music (free tier) stops playback entirely when backgrounded, independent of our control mechanism | USP diminished for YouTube Music free-tier users | Discovered in the Phase 1 spike (`docs/phase1-music-spike-results.md`); not fixable from our side. Document the limitation; full verification needs a YouTube Premium test account; consider deprioritizing YouTube Music or messaging the limitation clearly in-app |
 | Deezer API/SDK effectively closed to new apps | Phase 9 dead | Time-boxed feasibility gate before any build work; swap order with Spotify |
 | Doze / OEM battery killers (Xiaomi, Samsung) throttle the service | Timer drifts or dies mid-round | Foreground service + `elapsedRealtime` math; test on aggressive OEMs; dontkillmyapp guidance in onboarding if needed |
 | Spotify App Remote requires Spotify Premium for on-demand playback | Phase 10 degraded for free users | Graceful fallback to control-only mode + clear messaging |
@@ -147,6 +148,9 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | 2026-07-16 | Issue tracking = one epic issue per phase (#1–#10); task breakdown inside the issue when the phase starts. Phase 0 tracked in this plan only. |
 | 2026-07-17 | Application ID = `io.github.lespelos.punchtimer` (GitHub-based reverse domain; no owned domain needed). |
 | 2026-07-17 | Toolchain pinned: Kotlin 2.0.21, AGP 8.7.3, Gradle 8.10.2, Compose BOM 2024.12.01, Hilt 2.52 (KSP), JUnit 4, Detekt + ktlint. Versions managed in `gradle/libs.versions.toml`. |
+| 2026-07-18 | Phase 1 spike result: MVP ships `MediaKeyMusicController` using media-key dispatch (`AudioManager.dispatchMediaKeyEvent`) as originally planned — confirmed reliable for Spotify and Deezer in foreground/backgrounded/killed states on a Pixel 10 Pro (Android 17). `MediaSessionManager` + notification-listener permission is a confirmed-viable fallback (equally reliable in this round, plus generalizes to any active media session, not just music players) if a future device/player proves media-key dispatch unreliable. Full results: `docs/phase1-music-spike-results.md`. |
+| 2026-07-18 | Phase 1 spike found YouTube Music (free tier) pauses playback whenever the app is backgrounded, regardless of our control mechanism — a player-side limitation, not a mechanism failure. Full testing needs a YouTube Premium account. Tracked in the risk register; not blocking Phase 2. |
+| 2026-07-18 | Phase 1 spike did not cover screen-locked or post-Doze conditions (only foreground/backgrounded/killed were tested). Accepted as a residual, tracked risk rather than re-blocking the phase — re-verify opportunistically once the real `WorkoutService` exists in Phase 2/3, where locked-screen behavior matters most anyway. |
 
 ## 8. Monetization & ASO summary
 
