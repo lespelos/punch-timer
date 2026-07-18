@@ -37,6 +37,7 @@ jobs:
         with:
           name: punchtimer-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
 
       - name: Upload reports on failure
         if: failure()
@@ -44,3 +45,4 @@ jobs:
         with:
           name: reports
           path: app/build/reports
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
