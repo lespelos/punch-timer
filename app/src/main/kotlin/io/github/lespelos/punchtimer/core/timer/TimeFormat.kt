@@ -1,5 +1,7 @@
 package io.github.lespelos.punchtimer.core.timer
 
+import java.util.Locale
+
 private const val SECONDS_PER_MINUTE = 60
 
 /**
@@ -10,5 +12,5 @@ fun formatDuration(totalSeconds: Int): String {
     require(totalSeconds >= 0) { "totalSeconds must be >= 0, was $totalSeconds" }
     val minutes = totalSeconds / SECONDS_PER_MINUTE
     val seconds = totalSeconds % SECONDS_PER_MINUTE
-    return "%d:%02d".format(minutes, seconds)
+    return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
 }

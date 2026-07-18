@@ -76,8 +76,8 @@ Android project (Kotlin, Compose, Hilt, version catalog), Detekt + ktlint, GitHu
 Throwaway prototype sending play/pause/duck to real players (Spotify, Deezer, YouTube Music) on a physical device. Tests media key events vs `MediaSessionManager` fallback, ducking, locked-screen behavior.
 **Exit:** per-player compatibility table + mechanism decision recorded in the decision log.
 
-### Phase 2 — Timer engine & foreground service ⬜ — [#2](https://github.com/lespelos/punch-timer/issues/2)
-`TimerEngine` with exhaustive unit tests, `WorkoutService` + live notification with actions, `SoundPool` cues, `WorkoutStateRepository`.
+### Phase 2 — Timer engine & foreground service 🟡 — [#2](https://github.com/lespelos/punch-timer/issues/2)
+`TimerEngine` with exhaustive unit tests, `WorkoutService` + live notification with actions, `SoundPool` cues, `WorkoutStateRepository`. Decomposed into sub-issues (see decision log, 2026-07-18): [#13](https://github.com/lespelos/punch-timer/issues/13) TimerEngine · [#14](https://github.com/lespelos/punch-timer/issues/14) WorkoutStateRepository + CueSoundPlayer · [#15](https://github.com/lespelos/punch-timer/issues/15) WorkoutService + notification · [#16](https://github.com/lespelos/punch-timer/issues/16) device verification.
 **Exit:** accurate full workout with screen locked; engine test suite green in CI.
 
 ### Phase 3 — MVP UI & integration → **v0.1** 🎯 ⬜ — [#3](https://github.com/lespelos/punch-timer/issues/3)
@@ -121,6 +121,7 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 - Tablet / landscape layout
 - Interval voice coaching packs (sold as IAP?)
 - Shareable workout summary image (social)
+- Configurable trailing rest after the final round (TimerEngine currently always omits it — see Phase 2 decision log, 2026-07-18)
 
 ## 6. Risk register
 
@@ -151,6 +152,8 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | 2026-07-18 | Phase 1 spike result: MVP ships `MediaKeyMusicController` using media-key dispatch (`AudioManager.dispatchMediaKeyEvent`) as originally planned — confirmed reliable for Spotify and Deezer in foreground/backgrounded/killed states on a Pixel 10 Pro (Android 17). `MediaSessionManager` + notification-listener permission is a confirmed-viable fallback (equally reliable in this round, plus generalizes to any active media session, not just music players) if a future device/player proves media-key dispatch unreliable. Full results: `docs/phase1-music-spike-results.md`. |
 | 2026-07-18 | Phase 1 spike found YouTube Music (free tier) pauses playback whenever the app is backgrounded, regardless of our control mechanism — a player-side limitation, not a mechanism failure. Full testing needs a YouTube Premium account. Tracked in the risk register; not blocking Phase 2. |
 | 2026-07-18 | Phase 1 spike did not cover screen-locked or post-Doze conditions (only foreground/backgrounded/killed were tested). Accepted as a residual, tracked risk rather than re-blocking the phase — re-verify opportunistically once the real `WorkoutService` exists in Phase 2/3, where locked-screen behavior matters most anyway. |
+| 2026-07-18 | Phase 2 epic decomposed into 4 sub-issues (TimerEngine #13, WorkoutStateRepository+CueSoundPlayer #14, WorkoutService+notification #15, device verification #16) — too many independent subsystems with TDD-heavy scope for a single implementation session. Each gets its own design spec + plan + PR; epic #2 stays open until all four and its exit criteria are done. |
+| 2026-07-18 | TimerEngine design (#13, `docs/superpowers/specs/2026-07-18-timer-engine-design.md`): two separate flows — continuous `StateFlow<WorkoutState>` for live countdown, one-shot `SharedFlow<TimerEvent>` for warning/phase-change/finish triggers. No trailing Rest after the final round (any 0-duration phase, incl. Prep/Rest, is skipped entirely) — trailing-rest configurability deferred to the ideas backlog. Warning re-fires on resume if its threshold was crossed while paused. `skip()` reuses the natural phase-end transition path. |
 
 ## 8. Monetization & ASO summary
 

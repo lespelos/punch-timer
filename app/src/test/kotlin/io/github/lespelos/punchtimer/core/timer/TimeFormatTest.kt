@@ -2,6 +2,7 @@ package io.github.lespelos.punchtimer.core.timer
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Locale
 
 class TimeFormatTest {
     @Test
@@ -32,5 +33,16 @@ class TimeFormatTest {
     @Test(expected = IllegalArgumentException::class)
     fun `negative durations are rejected`() {
         formatDuration(-1)
+    }
+
+    @Test
+    fun `formatting is locale-independent`() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-SA"))
+            assertEquals("3:00", formatDuration(180))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }
