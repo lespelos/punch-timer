@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val DEFAULT_TICK_INTERVAL_MS = 200L
 private const val EVENTS_BUFFER_CAPACITY = 8
@@ -26,6 +28,13 @@ class TimerEngine(
     private val _events = MutableSharedFlow<TimerEvent>(extraBufferCapacity = EVENTS_BUFFER_CAPACITY)
     val events: SharedFlow<TimerEvent> = _events.asSharedFlow()
 
+    // Guards every mutation below (phaseSequence/phaseIndex/phaseAnchorMs/tickJob/_state), both from
+    // the tick loop's own coroutine and from pause/resume/skip/stop called by an external caller
+    // (WorkoutService) on a possibly different thread of the same multi-threaded scope. Not reentrant:
+    // advanceToNextPhase() must never itself acquire this lock, since both the tick loop and skip()
+    // call it while already holding it.
+    private val mutex = Mutex()
+
     private data class PhaseSpec(val phase: Phase, val round: Int, val durationMs: Long)
 
     private var phaseSequence: List<PhaseSpec> = emptyList()
@@ -41,37 +50,41 @@ class TimerEngine(
         advanceToNextPhase(isInitial = true)
     }
 
-    fun pause() {
-        val current = _state.value as? WorkoutState.Running ?: return
-        if (current.isPaused) return
-        tickJob?.cancel()
-        tickJob = null
-        _state.value = current.copy(isPaused = true)
-    }
+    suspend fun pause() =
+        mutex.withLock {
+            val current = _state.value as? WorkoutState.Running ?: return@withLock
+            if (current.isPaused) return@withLock
+            tickJob?.cancel()
+            tickJob = null
+            _state.value = current.copy(isPaused = true)
+        }
 
-    fun resume() {
-        val current = _state.value as? WorkoutState.Running ?: return
-        if (!current.isPaused) return
-        val spec = phaseSequence[phaseIndex]
-        phaseAnchorMs = clock.elapsedRealtimeMs() - (spec.durationMs - current.remainingMs)
-        _state.value = current.copy(isPaused = false)
-        startTicking()
-    }
+    suspend fun resume() =
+        mutex.withLock {
+            val current = _state.value as? WorkoutState.Running ?: return@withLock
+            if (!current.isPaused) return@withLock
+            val spec = phaseSequence[phaseIndex]
+            phaseAnchorMs = clock.elapsedRealtimeMs() - (spec.durationMs - current.remainingMs)
+            _state.value = current.copy(isPaused = false)
+            startTicking()
+        }
 
-    fun skip() {
-        if (_state.value !is WorkoutState.Running) return
-        tickJob?.cancel()
-        tickJob = null
-        advanceToNextPhase(isInitial = false)
-    }
+    suspend fun skip() =
+        mutex.withLock {
+            if (_state.value !is WorkoutState.Running) return@withLock
+            tickJob?.cancel()
+            tickJob = null
+            advanceToNextPhase(isInitial = false)
+        }
 
-    fun stop() {
-        tickJob?.cancel()
-        tickJob = null
-        phaseSequence = emptyList()
-        phaseIndex = -1
-        _state.value = WorkoutState.Idle
-    }
+    suspend fun stop() =
+        mutex.withLock {
+            tickJob?.cancel()
+            tickJob = null
+            phaseSequence = emptyList()
+            phaseIndex = -1
+            _state.value = WorkoutState.Idle
+        }
 
     private fun buildPhaseSequence(config: WorkoutConfig): List<PhaseSpec> {
         val specs = mutableListOf<PhaseSpec>()
@@ -87,6 +100,8 @@ class TimerEngine(
         return specs
     }
 
+    // Never acquires `mutex` itself — always called from within a block that already holds it
+    // (the tick loop, or skip()). Acquiring it here would self-deadlock (Mutex is not reentrant).
     private fun advanceToNextPhase(isInitial: Boolean) {
         phaseIndex++
         val next = phaseSequence.getOrNull(phaseIndex)
@@ -115,21 +130,26 @@ class TimerEngine(
         tickJob =
             scope.launch {
                 while (true) {
-                    val spec = phaseSequence[phaseIndex]
-                    val elapsed = clock.elapsedRealtimeMs() - phaseAnchorMs
-                    val remaining = spec.durationMs - elapsed
-                    if (remaining <= 0) {
-                        advanceToNextPhase(isInitial = false)
-                        return@launch
+                    var finished = false
+                    mutex.withLock {
+                        val spec = phaseSequence[phaseIndex]
+                        val elapsed = clock.elapsedRealtimeMs() - phaseAnchorMs
+                        val remaining = spec.durationMs - elapsed
+                        if (remaining <= 0) {
+                            advanceToNextPhase(isInitial = false)
+                            finished = true
+                            return@withLock
+                        }
+                        _state.value = (_state.value as WorkoutState.Running).copy(remainingMs = remaining)
+                        // The remaining <= 0 check above always transitions to the next phase first, so a
+                        // warningOffsetMs of 0 (numerically "at the very end") is never evaluated here and
+                        // never fires. This is intentional; several tests rely on it.
+                        if (!warningFiredThisPhase && remaining <= config.warningOffsetMs) {
+                            warningFiredThisPhase = true
+                            _events.tryEmit(TimerEvent.WarningReached)
+                        }
                     }
-                    _state.value = (_state.value as WorkoutState.Running).copy(remainingMs = remaining)
-                    // The remaining <= 0 check above always transitions to the next phase first, so a
-                    // warningOffsetMs of 0 (numerically "at the very end") is never evaluated here and
-                    // never fires. This is intentional; several tests rely on it.
-                    if (!warningFiredThisPhase && remaining <= config.warningOffsetMs) {
-                        warningFiredThisPhase = true
-                        _events.tryEmit(TimerEvent.WarningReached)
-                    }
+                    if (finished) return@launch
                     delay(tickIntervalMs)
                 }
             }

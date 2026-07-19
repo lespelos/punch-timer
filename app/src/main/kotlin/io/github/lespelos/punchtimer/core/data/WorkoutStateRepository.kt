@@ -40,7 +40,7 @@ class WorkoutStateRepository
         private var engine: TimerEngine? = null
         private var relayJob: Job? = null
 
-        fun start(config: WorkoutConfig) {
+        suspend fun start(config: WorkoutConfig) {
             stop()
             val newEngine = TimerEngine(config, clock, scope)
             engine = newEngine
@@ -52,29 +52,29 @@ class WorkoutStateRepository
             newEngine.start()
         }
 
-        // These three delegate to a synchronous engine call, then immediately mirror the engine's
+        // These three delegate to a suspend engine call, then immediately mirror the engine's
         // resulting state into `_state`. The relay job (above) also mirrors it, but only once the
         // scope's dispatcher next runs — which callers observing `state.value` right after a control
         // call should not have to wait for.
-        fun pause() =
+        suspend fun pause() =
             engine?.let {
                 it.pause()
                 _state.value = it.state.value
             } ?: Unit
 
-        fun resume() =
+        suspend fun resume() =
             engine?.let {
                 it.resume()
                 _state.value = it.state.value
             } ?: Unit
 
-        fun skip() =
+        suspend fun skip() =
             engine?.let {
                 it.skip()
                 _state.value = it.state.value
             } ?: Unit
 
-        fun stop() {
+        suspend fun stop() {
             relayJob?.cancel()
             relayJob = null
             engine?.stop()
