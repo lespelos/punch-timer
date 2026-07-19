@@ -4,7 +4,7 @@
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
 **Current phase: Phase 2 — Timer engine & foreground service (not started)**
-_Last updated: 2026-07-18_
+_Last updated: 2026-07-19_
 
 ---
 
@@ -155,6 +155,7 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | 2026-07-18 | Phase 2 epic decomposed into 4 sub-issues (TimerEngine #13, WorkoutStateRepository+CueSoundPlayer #14, WorkoutService+notification #15, device verification #16) — too many independent subsystems with TDD-heavy scope for a single implementation session. Each gets its own design spec + plan + PR; epic #2 stays open until all four and its exit criteria are done. |
 | 2026-07-18 | TimerEngine design (#13, `docs/superpowers/specs/2026-07-18-timer-engine-design.md`): two separate flows — continuous `StateFlow<WorkoutState>` for live countdown, one-shot `SharedFlow<TimerEvent>` for warning/phase-change/finish triggers. No trailing Rest after the final round (any 0-duration phase, incl. Prep/Rest, is skipped entirely) — trailing-rest configurability deferred to the ideas backlog. Warning re-fires on resume if its threshold was crossed while paused. `skip()` reuses the natural phase-end transition path. |
 | 2026-07-18 | Renovate configured (`docs/superpowers/specs/2026-07-18-renovate-configure-design.md`): conservative throttling (2 concurrent PRs, 1/hour); minor/patch updates automerge once CI is green, major bumps always stay manual. `platformAutomerge: false` — Renovate polls CI itself rather than using GitHub-native auto-merge, since this private repo's free plan has no branch protection / required status checks. CI artifact retention shortened to 3 days on PR runs (30 on `main` pushes) so PR volume doesn't burn Actions storage quota. |
+| 2026-07-19 | `WorkoutStateRepository` + `CueSoundPlayer` design (#14, `docs/superpowers/specs/2026-07-19-workout-state-repository-cue-player-design.md`): repository owns/creates `TimerEngine` internally (consumers, incl. the future `WorkoutService`, never hold an engine reference) and relays its `state`/`events` into its own flows. Both classes are Hilt `@Singleton`s in a new `@ApplicationScope` `CoroutineScope` (`SupervisorJob` + `Dispatchers.Default`), independent of the service lifecycle — this is the literal scope of "process-death-safe" for this sub-issue: survives the foreground service being killed/recreated while the process is alive, not a full process-kill restore (that stays Phase 4's "process-death restore" item, unchanged). `CueSoundPlayer` self-starts (collects `repository.events` from an `init` block, no explicit wiring needed from #15) and handles the `SoundPool` load race via a single suspend-until-ready gate (`CompletableDeferred`) rather than a queue. |
 
 ## 8. Monetization & ASO summary
 
