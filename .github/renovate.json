@@ -3,9 +3,21 @@
   "extends": [
     "config:recommended"
   ],
+  "forkProcessing": "enabled",
+  "rebaseWhen": "conflicted",
+  "labels": [
+    "dependencies"
+  ],
+  "automergeStrategy": "merge-commit",
   "prConcurrentLimit": 2,
   "prHourlyLimit": 1,
-  "platformAutomerge": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": [
+      "security"
+    ]
+  },
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],
