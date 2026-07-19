@@ -11,3 +11,4 @@ captures/
 *.jks
 .kotlin/
 .claude/settings.local.json
+.claude/worktrees
