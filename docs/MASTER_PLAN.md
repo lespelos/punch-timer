@@ -3,7 +3,7 @@
 > **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
-**Current phase: Phase 2 — Timer engine & foreground service (not started)**
+**Current phase: Phase 2 — Timer engine & foreground service (in progress)**
 _Last updated: 2026-07-19_
 
 ---
@@ -135,6 +135,7 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | Google Play new-account testing requirements (12 testers / 14 days) delay launch | v1.0 slips | Check account status early in Phase 8; recruit testers ahead of time |
 | AdMob policy: ads near "accidental click" surfaces / interstitial timing | Account warnings | Interstitial only on completion screen; banner only on home |
 | Billing edge cases (`acknowledgePurchase` missed → auto-refund) | Lost revenue | Acknowledge in purchase flow + reconciliation on app start |
+| `TimerEngine` has no internal synchronization; `WorkoutStateRepository` (#14) runs it on `@ApplicationScope`, a multi-threaded `Dispatchers.Default` scope. Latent data race: `pause()`/`resume()`/`skip()` called from a caller thread (the future `WorkoutService`/UI in #15) can race the engine's own tick coroutine mutating the same unsynchronized fields (`phaseAnchorMs`, `phaseIndex`, `tickJob`, `_state`) | Corrupted timer state / crashes once a real concurrent caller exists | Not exercisable yet — no service wires the repository into a real concurrent caller in #14. Must be resolved before or in #15: confine all `TimerEngine` mutation to one thread (e.g. a single-thread-confined dispatcher via `Dispatchers.Default.limitedParallelism(1)`) so ticks and control calls serialize |
 
 ## 7. Decision log
 
