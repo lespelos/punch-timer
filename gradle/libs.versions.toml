@@ -9,7 +9,7 @@ coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 junit = "4.13.2"
 detekt = "1.23.8"
-ktlintPlugin = "12.1.2"
+ktlintPlugin = "12.3.0"
 kotlinxCoroutines = "1.9.0"
 
 [libraries]
