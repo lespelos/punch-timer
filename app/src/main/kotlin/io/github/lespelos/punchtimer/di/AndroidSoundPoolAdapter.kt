@@ -19,15 +19,16 @@ class AndroidSoundPoolAdapter
         @ApplicationContext private val context: Context,
     ) : SoundPoolAdapter {
         private val soundPool =
-            SoundPool.Builder()
+            SoundPool
+                .Builder()
                 .setMaxStreams(MAX_STREAMS)
                 .setAudioAttributes(
-                    AudioAttributes.Builder()
+                    AudioAttributes
+                        .Builder()
                         .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
-                )
-                .build()
+                ).build()
 
         override fun load(rawResId: Int): Int = soundPool.load(context, rawResId, NORMAL_PRIORITY)
 

@@ -13,7 +13,9 @@ import android.view.KeyEvent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 
-class MusicSpikeViewModel(private val appContext: Context) {
+class MusicSpikeViewModel(
+    private val appContext: Context,
+) {
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val mediaSessionManager =
         appContext.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
@@ -72,12 +74,14 @@ class MusicSpikeViewModel(private val appContext: Context) {
     fun duck() {
         focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         val attributes =
-            AudioAttributes.Builder()
+            AudioAttributes
+                .Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
         val request =
-            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener(focusChangeListener)
                 .build()

@@ -35,7 +35,11 @@ class TimerEngine(
     // call it while already holding it.
     private val mutex = Mutex()
 
-    private data class PhaseSpec(val phase: Phase, val round: Int, val durationMs: Long)
+    private data class PhaseSpec(
+        val phase: Phase,
+        val round: Int,
+        val durationMs: Long,
+    )
 
     private var phaseSequence: List<PhaseSpec> = emptyList()
     private var phaseIndex = -1

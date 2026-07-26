@@ -89,7 +89,8 @@ fun buildWorkoutNotification(
             servicePendingIntent(context, WorkoutService.ACTION_STOP),
         )
 
-    return NotificationCompat.Builder(context, WORKOUT_CHANNEL_ID)
+    return NotificationCompat
+        .Builder(context, WORKOUT_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_launcher_foreground)
         .setContentTitle(
             context.getString(
@@ -98,8 +99,7 @@ fun buildWorkoutNotification(
                 content.round,
                 content.totalRounds,
             ),
-        )
-        .setContentText(formatDuration(content.seconds))
+        ).setContentText(formatDuration(content.seconds))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .addAction(pauseResumeAction)

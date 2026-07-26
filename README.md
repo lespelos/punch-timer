@@ -7,7 +7,7 @@ Kotlin · Jetpack Compose · Hilt. Roadmap and architecture: [`docs/MASTER_PLAN.
 
 ## Build
 
-Requirements: JDK 17+ and an Android SDK with platform 35. Point
+Requirements: JDK 17+ and an Android SDK with platform 36. Point
 `local.properties` at the SDK (not committed):
 
     sdk.dir=/path/to/android-sdk

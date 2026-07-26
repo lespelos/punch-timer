@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -12,7 +11,7 @@ plugins {
 
 android {
     namespace = "io.github.lespelos.punchtimer"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.lespelos.punchtimer"
@@ -32,6 +31,7 @@ android {
     }
 }
 
+// Kotlin is applied via AGP 9's built-in Kotlin support -- do not re-add org.jetbrains.kotlin.android, it collides with AGP's own "kotlin" extension.
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

@@ -24,8 +24,12 @@
       "automerge": true
     },
     {
-      "matchPackageNames": ["com.google.devtools.ksp"],
-      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+-\\d+\\.\\d+\\.\\d+$/"
+      "matchPackageNames": ["androidx.core:core-ktx"],
+      "allowedVersions": "<1.19.0"
+    },
+    {
+      "matchPackageNames": ["androidx.lifecycle:lifecycle-runtime-ktx"],
+      "allowedVersions": "<2.11.0"
     }
   ]
 }
