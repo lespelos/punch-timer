@@ -3,6 +3,12 @@
 
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- Declared now so the OS lets it be granted (adb / Settings) for device testing of the
+       Phase 2 workout notification. The runtime request prompt/UX is Phase 4's onboarding flow. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Normal permission, granted automatically at install - no runtime prompt. Held only while a
+       workout is active with the screen off; see WorkoutWakeLock (issue #16 drift fix). -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
 
   <application
     android:name=".PunchTimerApp"

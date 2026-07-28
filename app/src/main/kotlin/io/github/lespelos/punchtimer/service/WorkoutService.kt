@@ -35,11 +35,14 @@ class WorkoutService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val throttle = NotificationThrottle()
+    private lateinit var wakeLock: WorkoutWakeLock
     private var isForeground = false
 
     override fun onCreate() {
         super.onCreate()
         ensureWorkoutNotificationChannel(this)
+        wakeLock = WorkoutWakeLock(this)
+        wakeLock.register()
         serviceScope.launch {
             repository.state.collect { state -> handleState(state) }
         }
@@ -72,6 +75,7 @@ class WorkoutService : Service() {
     }
 
     override fun onDestroy() {
+        wakeLock.unregister()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -90,6 +94,7 @@ class WorkoutService : Service() {
     }
 
     private fun handleState(state: WorkoutState) {
+        wakeLock.setWorkoutActive(state is WorkoutState.Running && !state.isPaused)
         when (state) {
             is WorkoutState.Running -> {
                 val content = throttle.accept(state.toNotificationContent()) ?: return
