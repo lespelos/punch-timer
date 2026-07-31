@@ -1,0 +1,181 @@
+package io.github.lespelos.punchtimer.core.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class SettingsRepositoryTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun createStore(
+        scope: CoroutineScope,
+        file: File,
+    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+
+    private fun createRepository(
+        scope: CoroutineScope,
+        workoutConfigFile: File,
+        musicSettingsFile: File,
+    ): SettingsRepository =
+        SettingsRepository(
+            workoutConfigStore = createStore(scope, workoutConfigFile),
+            musicSettingsStore = createStore(scope, musicSettingsFile),
+        )
+
+    @Test
+    fun `workoutConfig defaults match WorkoutService's current hardcoded values`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                )
+
+            val config = repository.workoutConfig.first()
+
+            assertEquals(
+                WorkoutConfig(rounds = 1, prepDurationMs = 10_000, workDurationMs = 180_000, restDurationMs = 60_000),
+                config,
+            )
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `musicSettings defaults match MusicSettings' own defaults`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                )
+
+            assertEquals(MusicSettings(), repository.musicSettings.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `updateRounds persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateRounds(8)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            assertEquals(8, reopened.workoutConfig.first().rounds)
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `updateWarningOffset persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateWarningOffset(15_000)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            assertEquals(15_000L, reopened.workoutConfig.first().warningOffsetMs)
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `updateDuckingEnabled persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateDuckingEnabled(false)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            assertEquals(false, reopened.musicSettings.first().duckingEnabled)
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `both pause toggles can be enabled independently and simultaneously`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                )
+
+            repository.updatePauseDuringRest(true)
+            repository.updatePauseDuringWork(true)
+
+            val settings = repository.musicSettings.first()
+            assertEquals(true, settings.pauseDuringRest)
+            assertEquals(true, settings.pauseDuringWork)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `every field round-trips together across a fresh set of DataStore instances`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val job1 = Job()
+            val repository1 = createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile)
+
+            repository1.updateRounds(6)
+            repository1.updatePrepDuration(5_000)
+            repository1.updateWorkDuration(120_000)
+            repository1.updateRestDuration(30_000)
+            repository1.updateWarningOffset(15_000)
+            repository1.updatePauseDuringRest(false)
+            repository1.updatePauseDuringWork(true)
+            repository1.updateDuckingEnabled(false)
+            repository1.updateCueSoundsEnabled(false)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val repository2 = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+
+            assertEquals(
+                WorkoutConfig(
+                    rounds = 6,
+                    prepDurationMs = 5_000,
+                    workDurationMs = 120_000,
+                    restDurationMs = 30_000,
+                    warningOffsetMs = 15_000,
+                ),
+                repository2.workoutConfig.first(),
+            )
+            assertEquals(
+                MusicSettings(
+                    pauseDuringRest = false,
+                    pauseDuringWork = true,
+                    duckingEnabled = false,
+                    cueSoundsEnabled = false,
+                ),
+                repository2.musicSettings.first(),
+            )
+            job2.cancelAndJoin()
+        }
+}
