@@ -6,6 +6,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.lespelos.punchtimer.core.audio.CueSoundPlayer
+import io.github.lespelos.punchtimer.core.audio.MusicController
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
 import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
@@ -32,6 +33,13 @@ class WorkoutService : Service() {
     // the app injects CueSoundPlayer, so without this field cues would never play.
     @Inject
     lateinit var cuePlayer: CueSoundPlayer
+
+    // Never referenced directly below - injecting it is what makes Hilt construct this singleton,
+    // which is what subscribes it (in its own init block) to repository.events/.state and
+    // SettingsRepository.musicSettings. Nothing else in the app injects MusicController, so without
+    // this field music would never pause/resume/duck.
+    @Inject
+    lateinit var musicController: MusicController
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val throttle = NotificationThrottle()
