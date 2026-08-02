@@ -7,12 +7,13 @@
   <string name="workout_notification_pause">Pause</string>
   <string name="workout_notification_resume">Resume</string>
   <string name="workout_notification_stop">Stop</string>
-  <string name="debug_label_rounds">Rounds</string>
-  <string name="debug_label_prep">Prep (s)</string>
-  <string name="debug_label_work">Work (s)</string>
-  <string name="debug_label_rest">Rest (s)</string>
-  <string name="debug_action_start">Start Workout</string>
-  <string name="debug_action_pause">Pause</string>
-  <string name="debug_action_resume">Resume</string>
-  <string name="debug_action_stop">Stop</string>
+  <string name="home_label_rounds">Rounds</string>
+  <string name="home_label_prep">Prep (s)</string>
+  <string name="home_label_work">Work (s)</string>
+  <string name="home_label_rest">Rest (s)</string>
+  <string name="home_action_start">Start</string>
+  <string name="home_error_rounds">Must be at least 1</string>
+  <string name="home_error_prep">Must be 0 or greater</string>
+  <string name="home_error_work">Must be greater than 0</string>
+  <string name="home_error_rest">Must be 0 or greater</string>
 </resources>

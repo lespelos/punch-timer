@@ -30,6 +30,14 @@
     {
       "matchPackageNames": ["androidx.lifecycle:lifecycle-runtime-ktx"],
       "allowedVersions": "<2.11.0"
+    },
+    {
+      "matchPackageNames": ["androidx.hilt:hilt-navigation-compose"],
+      "allowedVersions": "<1.4.0"
+    },
+    {
+      "matchPackageNames": ["androidx.lifecycle:lifecycle-viewmodel-compose"],
+      "allowedVersions": "<2.11.0"
     }
   ]
 }

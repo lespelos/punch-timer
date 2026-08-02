@@ -7,26 +7,24 @@ import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.lespelos.punchtimer.core.audio.CueSoundPlayer
 import io.github.lespelos.punchtimer.core.audio.MusicController
+import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
-import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val MS_PER_SECOND = 1_000L
-private const val DEFAULT_ROUNDS = 1
-private const val DEFAULT_PREP_SECONDS = 10
-private const val DEFAULT_WORK_SECONDS = 180
-private const val DEFAULT_REST_SECONDS = 60
 
 @AndroidEntryPoint
 class WorkoutService : Service() {
     @Inject
     lateinit var repository: WorkoutStateRepository
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
 
     // Never referenced directly below - injecting it is what makes Hilt construct this singleton,
     // which is what subscribes it (in its own init block) to repository.events. Nothing else in
@@ -70,7 +68,7 @@ class WorkoutService : Service() {
             return START_STICKY
         }
         when (intent.action) {
-            ACTION_START -> handleStart(intent)
+            ACTION_START -> handleStart()
             ACTION_PAUSE -> serviceScope.launch { repository.pause() }
             ACTION_RESUME -> serviceScope.launch { repository.resume() }
             ACTION_STOP ->
@@ -90,15 +88,11 @@ class WorkoutService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun handleStart(intent: Intent) {
-        val config =
-            WorkoutConfig(
-                rounds = intent.getIntExtra(EXTRA_ROUNDS, DEFAULT_ROUNDS),
-                prepDurationMs = intent.getIntExtra(EXTRA_PREP_SECONDS, DEFAULT_PREP_SECONDS) * MS_PER_SECOND,
-                workDurationMs = intent.getIntExtra(EXTRA_WORK_SECONDS, DEFAULT_WORK_SECONDS) * MS_PER_SECOND,
-                restDurationMs = intent.getIntExtra(EXTRA_REST_SECONDS, DEFAULT_REST_SECONDS) * MS_PER_SECOND,
-            )
-        serviceScope.launch { repository.start(config) }
+    private fun handleStart() {
+        serviceScope.launch {
+            val config = settingsRepository.workoutConfig.first()
+            repository.start(config)
+        }
     }
 
     private fun handleState(state: WorkoutState) {
@@ -133,9 +127,5 @@ class WorkoutService : Service() {
         const val ACTION_PAUSE = "io.github.lespelos.punchtimer.action.PAUSE"
         const val ACTION_RESUME = "io.github.lespelos.punchtimer.action.RESUME"
         const val ACTION_STOP = "io.github.lespelos.punchtimer.action.STOP"
-        const val EXTRA_ROUNDS = "rounds"
-        const val EXTRA_PREP_SECONDS = "prepSeconds"
-        const val EXTRA_WORK_SECONDS = "workSeconds"
-        const val EXTRA_REST_SECONDS = "restSeconds"
     }
 }

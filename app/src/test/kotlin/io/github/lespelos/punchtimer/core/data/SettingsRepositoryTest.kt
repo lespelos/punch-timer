@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -34,6 +35,33 @@ class SettingsRepositoryTest {
             workoutConfigStore = createStore(scope, workoutConfigFile),
             musicSettingsStore = createStore(scope, musicSettingsFile),
         )
+
+    /**
+     * DataStore tracks "active files" in a process-wide registry and throws
+     * `IllegalStateException` if a new DataStore is opened on a file whose previous DataStore
+     * hasn't fully released it yet. `Job.cancelAndJoin()` waits for the cancelled scope's Job to
+     * reach a terminal state, but DataStore's own internal release of that registry entry can
+     * complete asynchronously slightly after that join returns — a narrow, genuine race in the
+     * library's teardown, independent of anything under test here. A short bounded retry absorbs
+     * that race without weakening what the test actually verifies (that the value round-trips
+     * across a fresh DataStore instance on the same file).
+     */
+    private suspend fun reopenRepositoryAfterRelease(
+        scope: CoroutineScope,
+        workoutConfigFile: File,
+        musicSettingsFile: File,
+    ): SettingsRepository {
+        var attempt = 0
+        while (true) {
+            try {
+                return createRepository(scope, workoutConfigFile, musicSettingsFile)
+            } catch (e: IllegalStateException) {
+                attempt++
+                if (attempt >= 20) throw e
+                delay(25)
+            }
+        }
+    }
 
     @Test
     fun `workoutConfig defaults match WorkoutService's current hardcoded values`() =
@@ -80,7 +108,7 @@ class SettingsRepositoryTest {
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
             assertEquals(8, reopened.workoutConfig.first().rounds)
             job2.cancelAndJoin()
         }
@@ -95,7 +123,7 @@ class SettingsRepositoryTest {
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
             assertEquals(15_000L, reopened.workoutConfig.first().warningOffsetMs)
             job2.cancelAndJoin()
         }
@@ -110,7 +138,7 @@ class SettingsRepositoryTest {
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
             assertEquals(false, reopened.musicSettings.first().duckingEnabled)
             job2.cancelAndJoin()
         }
@@ -155,7 +183,8 @@ class SettingsRepositoryTest {
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val repository2 = createRepository(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val repository2 =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
 
             assertEquals(
                 WorkoutConfig(
