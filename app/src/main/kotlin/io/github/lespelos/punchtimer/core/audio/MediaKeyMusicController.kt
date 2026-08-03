@@ -19,7 +19,7 @@ import javax.inject.Singleton
 
 private const val KEYCODE_MEDIA_PLAY = 126 // android.view.KeyEvent.KEYCODE_MEDIA_PLAY
 private const val KEYCODE_MEDIA_PAUSE = 127 // android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
-private const val DUCK_HOLD_MS = 1_500L
+internal const val DUCK_HOLD_MS = 1_500L
 
 /** Self-starting like [CueSoundPlayer]: constructing it (via Hilt injection into
  *  [io.github.lespelos.punchtimer.service.WorkoutService]) is what subscribes it to

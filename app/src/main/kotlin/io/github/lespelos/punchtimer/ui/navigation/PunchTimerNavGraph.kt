@@ -6,12 +6,31 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.lespelos.punchtimer.ui.home.HomeScreen
+import io.github.lespelos.punchtimer.ui.timer.TimerCompleteScreen
+import io.github.lespelos.punchtimer.ui.timer.TimerScreen
 
 const val HOME_ROUTE = "home"
+const val TIMER_ROUTE = "timer"
+const val TIMER_COMPLETE_ROUTE = "timer_complete"
 
 @Composable
 fun PunchTimerNavGraph(navController: NavHostController = rememberNavController()) {
     NavHost(navController = navController, startDestination = HOME_ROUTE) {
-        composable(HOME_ROUTE) { HomeScreen() }
+        composable(HOME_ROUTE) {
+            HomeScreen(onStarted = { navController.navigate(TIMER_ROUTE) })
+        }
+        composable(TIMER_ROUTE) {
+            TimerScreen(
+                onWorkoutComplete = {
+                    navController.navigate(TIMER_COMPLETE_ROUTE) { popUpTo(HOME_ROUTE) }
+                },
+                onWorkoutStopped = {
+                    navController.popBackStack(HOME_ROUTE, inclusive = false)
+                },
+            )
+        }
+        composable(TIMER_COMPLETE_ROUTE) {
+            TimerCompleteScreen(onDone = { navController.popBackStack(HOME_ROUTE, inclusive = false) })
+        }
     }
 }

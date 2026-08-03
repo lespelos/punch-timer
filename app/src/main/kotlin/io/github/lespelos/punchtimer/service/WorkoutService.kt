@@ -68,14 +68,10 @@ class WorkoutService : Service() {
             return START_STICKY
         }
         when (intent.action) {
-            ACTION_START -> handleStart()
+            ACTION_START -> if (repository.state.value !is WorkoutState.Running) handleStart()
             ACTION_PAUSE -> serviceScope.launch { repository.pause() }
             ACTION_RESUME -> serviceScope.launch { repository.resume() }
-            ACTION_STOP ->
-                serviceScope.launch {
-                    repository.stop()
-                    stopForegroundAndSelf()
-                }
+            ACTION_STOP -> serviceScope.launch { repository.stop() }
         }
         return START_STICKY
     }
@@ -95,7 +91,7 @@ class WorkoutService : Service() {
         }
     }
 
-    private fun handleState(state: WorkoutState) {
+    private suspend fun handleState(state: WorkoutState) {
         wakeLock.setWorkoutActive(state is WorkoutState.Running && !state.isPaused)
         when (state) {
             is WorkoutState.Running -> {
@@ -108,8 +104,11 @@ class WorkoutService : Service() {
                     NotificationManagerCompat.from(this).notify(WORKOUT_NOTIFICATION_ID, notification)
                 }
             }
-            WorkoutState.Finished -> stopForegroundAndSelf()
-            WorkoutState.Idle -> Unit // explicit stop already tears the service down, above
+            WorkoutState.Finished -> {
+                stopForegroundAndSelf()
+                repository.stop()
+            }
+            WorkoutState.Idle -> if (isForeground) stopForegroundAndSelf()
         }
     }
 

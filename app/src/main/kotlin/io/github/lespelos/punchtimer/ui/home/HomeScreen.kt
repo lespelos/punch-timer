@@ -36,7 +36,10 @@ private fun rememberHomeContentModifier(): Modifier =
         .padding(16.dp)
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onStarted: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -84,6 +87,7 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                         action = WorkoutService.ACTION_START
                     }
                 ContextCompat.startForegroundService(context, intent)
+                onStarted()
             },
         ) {
             Text(stringResource(R.string.home_action_start))
