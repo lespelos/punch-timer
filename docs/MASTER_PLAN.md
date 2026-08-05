@@ -3,7 +3,7 @@
 > **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
-**Current phase: Phase 3R — Internal distribution** _(Phase 3 epic #3 paused with #44 remaining; resumes after Phase 3R)_
+**Current phase: Phase 3 — MVP UI & integration** _(all 5 sub-issues implemented; epic #3 open pending on-device dogfooding exit criteria)_
 _Last updated: 2026-08-05_
 
 ---
@@ -80,11 +80,11 @@ Throwaway prototype sending play/pause/duck to real players (Spotify, Deezer, Yo
 `TimerEngine` with exhaustive unit tests, `WorkoutService` + live notification with actions, `SoundPool` cues, `WorkoutStateRepository`. Decomposed into sub-issues (see decision log, 2026-07-18): [#13](https://github.com/lespelos/punch-timer/issues/13) TimerEngine · [#14](https://github.com/lespelos/punch-timer/issues/14) WorkoutStateRepository + CueSoundPlayer · [#15](https://github.com/lespelos/punch-timer/issues/15) WorkoutService + notification · [#16](https://github.com/lespelos/punch-timer/issues/16) device verification.
 **Exit:** accurate full workout with screen locked; engine test suite green in CI.
 
-### Phase 3 — MVP UI & integration → **v0.1** 🎯 ⬜ — [#3](https://github.com/lespelos/punch-timer/issues/3)
+### Phase 3 — MVP UI & integration → **v0.1** 🎯 🟡 — [#3](https://github.com/lespelos/punch-timer/issues/3)
 Home/config (DataStore), Timer screen, music & sound settings, basic completion screen; `MusicController` wired to phase changes. Decomposed into 5 sub-issues (see decision log, 2026-07-30): [#40](https://github.com/lespelos/punch-timer/issues/40) SettingsRepository (DataStore) · [#41](https://github.com/lespelos/punch-timer/issues/41) MusicController + MediaKeyMusicController · [#42](https://github.com/lespelos/punch-timer/issues/42) Home/config screen · [#43](https://github.com/lespelos/punch-timer/issues/43) Timer screen · [#44](https://github.com/lespelos/punch-timer/issues/44) Music & sound settings + completion screen.
 **Exit:** sideloaded APK used for a real training session; music pauses/resumes/ducks per settings.
 
-### Phase 3R — Internal distribution ⬜ — [#51](https://github.com/lespelos/punch-timer/issues/51)
+### Phase 3R — Internal distribution ✅ — [#51](https://github.com/lespelos/punch-timer/issues/51)
 Signing config (Play App Signing upload key), Play Console app entry, Gradle Play Publisher plugin, CI release pipeline (`release.yml`, tag push → signed AAB → Play internal testing track). No store listing, privacy policy, ASO, or monetization — those stay in Phase 8.
 **Exit:** build installable on a device via Play Store internal testing; release reproducible from a git tag via CI.
 
