@@ -33,7 +33,7 @@ ui/
 core/audio/CueSoundPlayer.kt        — fix: gate play() on musicSettings.cueSoundsEnabled
 ```
 
-No new Gradle dependencies — `navigation-compose`, `hilt-navigation-compose`, `lifecycle-viewmodel-compose`, and the Material3 `Switch`/`OutlinedTextField`/`TopAppBar` composables needed here are already in the project from #42/#43.
+`navigation-compose`, `hilt-navigation-compose`, `lifecycle-viewmodel-compose`, and the Material3 `Switch`/`OutlinedTextField`/`TopAppBar` composables needed here are already in the project from #42/#43. One new dependency is needed: `androidx.compose.material:material-icons-core` (version managed by the existing `composeBom`) — `material3` does not transitively include it, and this issue is the first to use `Icons.Default.*` (gear icon, back arrow).
 
 ## Music settings screen — state & ViewModel
 
