@@ -42,4 +42,6 @@
   <string name="timer_stop_dialog_cancel">Cancel</string>
   <string name="timer_complete_title">Workout complete</string>
   <string name="timer_complete_done">Done</string>
+  <string name="timer_complete_rounds">%1$d rounds</string>
+  <string name="timer_complete_duration">Total: %1$s</string>
 </resources>
