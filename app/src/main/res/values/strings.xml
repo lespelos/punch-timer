@@ -12,6 +12,7 @@
   <string name="home_label_work">Work (s)</string>
   <string name="home_label_rest">Rest (s)</string>
   <string name="home_action_start">Start</string>
+  <string name="home_action_settings">Settings</string>
   <string name="home_error_rounds">Must be at least 1</string>
   <string name="home_error_prep">Must be 0 or greater</string>
   <string name="home_error_work">Must be greater than 0</string>
