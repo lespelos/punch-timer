@@ -13,3 +13,4 @@ play-service-account.json
 .kotlin/
 .claude/settings.local.json
 .claude/worktrees
+.superpowers/
