@@ -23,6 +23,7 @@ Update `docs/MASTER_PLAN.md` **in the same PR/commit** as the work:
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, …).
 - Architecture rules (details in the plan): `TimerEngine` stays pure Kotlin (no Android imports); timing math uses `elapsedRealtime` deltas, never tick counting; music players are only touched through the `MusicController` interface; UI observes `WorkoutStateRepository` StateFlows.
 - TDD for engine/logic code. CI must pass before merge.
+- Don't commit the specs and plan on main without approval. They should be on their branch, the same as the one that will be used for implementation (and pushed via pull request).
 
 ## Build & test
 
