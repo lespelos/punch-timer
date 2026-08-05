@@ -5,7 +5,7 @@ Android boxing/HIIT interval timer whose USP is controlling the user's music pla
 ## Start here — every session
 
 1. Read [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md). It is the single source of truth: roadmap phases with status, architecture, risk register, decision log.
-2. Identify the current phase and open its epic issue (`gh issue view <n>`). Phases 1–10 map to issues #1–#10.
+2. Identify the current phase and open its epic issue (`gh issue view <n>`). Phases 1–10 map to issues #1–#10; inserted phases have their own epic issue (e.g. Phase 3R → #51).
 3. Work within the current phase's scope. New ideas → plan's ideas backlog, not the current phase.
 
 ## Master-plan update protocol (mandatory)

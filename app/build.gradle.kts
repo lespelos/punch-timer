@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.gradle.play.publisher)
 }
 
 android {
@@ -17,8 +18,26 @@ android {
         applicationId = "io.github.lespelos.punchtimer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (findProperty("releaseVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("releaseVersionName") as String?) ?: "0.1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFilePath = findProperty("releaseStoreFile") as String?
+            if (storeFilePath != null) {
+                storeFile = file(storeFilePath)
+                storePassword = findProperty("releaseStorePassword") as String?
+                keyAlias = findProperty("releaseKeyAlias") as String?
+                keyPassword = findProperty("releaseKeyPassword") as String?
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {
@@ -29,6 +48,14 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+play {
+    serviceAccountCredentials.set(
+        file(findProperty("playServiceAccountFile") as? String ?: "play-service-account.json"),
+    )
+    track.set("internal")
+    defaultToAppBundles.set(true)
 }
 
 // Kotlin is applied via AGP 9's built-in Kotlin support -- do not re-add org.jetbrains.kotlin.android, it collides with AGP's own "kotlin" extension.

@@ -3,8 +3,8 @@
 > **Single source of truth** for product scope, architecture, roadmap, risks, and decisions.
 > Maintenance rules: see [Update protocol](#9-update-protocol). Original product brief: [`brief.md`](../brief.md) (in French); where they differ, this plan supersedes it.
 
-**Current phase: Phase 3 — MVP UI & integration**
-_Last updated: 2026-08-03_
+**Current phase: Phase 3R — Internal distribution** _(Phase 3 epic #3 paused with #44 remaining; resumes after Phase 3R)_
+_Last updated: 2026-08-04_
 
 ---
 
@@ -84,6 +84,10 @@ Throwaway prototype sending play/pause/duck to real players (Spotify, Deezer, Yo
 Home/config (DataStore), Timer screen, music & sound settings, basic completion screen; `MusicController` wired to phase changes. Decomposed into 5 sub-issues (see decision log, 2026-07-30): [#40](https://github.com/lespelos/punch-timer/issues/40) SettingsRepository (DataStore) · [#41](https://github.com/lespelos/punch-timer/issues/41) MusicController + MediaKeyMusicController · [#42](https://github.com/lespelos/punch-timer/issues/42) Home/config screen · [#43](https://github.com/lespelos/punch-timer/issues/43) Timer screen · [#44](https://github.com/lespelos/punch-timer/issues/44) Music & sound settings + completion screen.
 **Exit:** sideloaded APK used for a real training session; music pauses/resumes/ducks per settings.
 
+### Phase 3R — Internal distribution ⬜ — [#51](https://github.com/lespelos/punch-timer/issues/51)
+Signing config (Play App Signing upload key), Play Console app entry, Gradle Play Publisher plugin, CI release pipeline (`release.yml`, tag push → signed AAB → Play internal testing track). No store listing, privacy policy, ASO, or monetization — those stay in Phase 8.
+**Exit:** build installable on a device via Play Store internal testing; release reproducible from a git tag via CI.
+
 ### Phase 4 — Robustness & polish → **v0.2** ⬜ — [#4](https://github.com/lespelos/punch-timer/issues/4)
 Audio-focus loss (calls), Android 13+ notification permission flow, process-death restore, keep-screen-on, haptics, optional TTS announcements, onboarding, app-wide settings, instrumented service-lifecycle tests.
 **Exit:** workout survives lock/call/swipe-away/low-memory kill; clean fresh-install flow.
@@ -101,7 +105,7 @@ AdMob (banner on home; interstitial only on completion screen), Play Billing one
 **Exit:** test purchase removes ads instantly and survives reinstall; no ad ever interrupts a workout.
 
 ### Phase 8 — Play Store launch → **v1.0** 🚀 ⬜ — [#8](https://github.com/lespelos/punch-timer/issues/8)
-Signing + Play Console, privacy policy + data-safety form (Datadog/AdMob disclosures), ASO listing (FR + EN, then top-10 languages; screenshot #2 shows music control), In-App Review API (after 3rd/15th/50th completed workout), CI release pipeline (tag → signed AAB → internal track), staged rollout.
+Extends Phase 3R's (#51) signing + release pipeline to closed/production tracks and staged rollout; privacy policy + data-safety form (Datadog/AdMob disclosures), ASO listing (FR + EN, then top-10 languages; screenshot #2 shows music control), In-App Review API (after 3rd/15th/50th completed workout).
 **Exit:** live on production track; release reproducible from a git tag.
 
 ### Phase 9 — Deezer integration ⬜ — [#9](https://github.com/lespelos/punch-timer/issues/9)
@@ -142,6 +146,8 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | AdMob policy: ads near "accidental click" surfaces / interstitial timing | Account warnings | Interstitial only on completion screen; banner only on home |
 | Billing edge cases (`acknowledgePurchase` missed → auto-refund) | Lost revenue | Acknowledge in purchase flow + reconciliation on app start |
 | `WorkoutService` declares `foregroundServiceType="mediaPlayback"` but plays only short `SoundPool` cues, not a `MediaSession`-backed media stream | Possible Play Store policy mismatch for the FGS type at launch | Flagged in #15's final whole-branch review (2026-07-19); deferred to Phase 8 store-readiness review (2026-07-28, see decision log) |
+| Exact Play Console "App content" checklist gating internal-testing rollout is unconfirmed (may require more than expected, e.g. a privacy policy URL even for internal-only) | Could block Phase 3R's exit criteria until resolved | Discover during implementation by following Play Console's own guided checklist; record the actual requirements found as a decision-log entry so Phase 8 doesn't rediscover them |
+| `versionCode` derived from `git rev-list --count HEAD` breaks non-monotonically if `main`'s history is ever rewritten (rebase/squash-merge changing commit count) | Release upload rejected by Play (non-increasing versionCode) | Accepted for now given this repo's linear-history convention; revisit if that convention ever changes |
 
 ## 7. Decision log
 
@@ -183,6 +189,8 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 | 2026-08-02 | `HomeViewModelTest` (#42) initially deadlocked intermittently when pairing a `TestDispatcher`-backed `Dispatchers.Main` (for `viewModelScope`) with a real `Dispatchers.IO`-backed `CoroutineScope` for the `SettingsRepository`'s DataStore, mirroring `SettingsRepositoryTest`'s pattern — fine there since that test has no `Main` indirection, but here `runTest`'s scheduler only observes coroutines dispatched through its own `TestCoroutineScheduler`, so DataStore actor work on a genuinely different real dispatcher was invisible to it and could race. Fix: build the repository's `CoroutineScope` on the *same* shared `TestDispatcher` instance used for `Dispatchers.Main`, so `runTest` observes everything. Future ViewModel tests against `SettingsRepository`/`WorkoutStateRepository` (#43, #44) should follow the same pattern. |
 | 2026-08-03 | Timer screen implementation (#43, `docs/superpowers/plans/2026-08-02-timer-screen.md`): `TimerViewModel` controls (pause/resume/skip/stop) call `WorkoutStateRepository` directly rather than going through `WorkoutService` via `Intent`, reversing #15's 2026-07-19 decision that `WorkoutService` is the sole caller of the repository's control methods — the Timer screen's ViewModel injects the repository singleton directly (Start remains `Intent`-based, since only the service reads `SettingsRepository.workoutConfig` and constructs a fresh engine at that point in the flow). `WorkoutService` reacts to `WorkoutState.Idle`/`Finished` reactively (tearing down its own foreground state, and on `Finished` also resetting the repository to `Idle`) rather than relying solely on its own `ACTION_STOP` intent handler — guarded with an `isForeground` check so it doesn't fire on the initial `StateFlow` replay at service creation (a real bug caught in code review before merge) and, separately, guarded in `onStartCommand`'s `ACTION_START` handling against restarting while a workout is already `Running` (also caught in code review, once the nav wiring made a Start-while-`Running` path reachable via back-navigation during the pre-start race, and via relaunching after the app was swiped from Recents mid-workout). Music-status/ducking indicators on the Timer screen are derived client-side from `WorkoutStateRepository.state` + `SettingsRepository.musicSettings` rather than exposing new observable state from `MusicController`, to avoid expanding #41's already-shipped interface. |
 | 2026-08-03 | `TimerViewModelTest` (#43) needed the same shared-`TestDispatcher` pattern as #42's `HomeViewModelTest` (2026-08-02 decision log entry above) plus one refinement: cancel the settings repository's job *before* calling `Dispatchers.resetMain()` in `tearDown()`, not after — a ViewModel with a continuous collector (unlike `HomeViewModel`'s one-shot `.first()` read) leaves that collector's cancellation-driven resumption with nowhere to dispatch to if `Main` is already reset, throwing `CompletionHandlerException`. Future continuously-collecting ViewModel tests (#44) should follow this refined ordering. |
+| 2026-08-04 | Inserted Phase 3R — Internal distribution between Phase 3 and Phase 4 (design: `docs/superpowers/specs/2026-08-04-internal-distribution-design.md`): pulls forward a minimal slice of Phase 8's scope (signing, Play Console app, CI release pipeline) so real builds can be installed via Play Store internal testing instead of sideloading, without Phase 8's full public-launch scope (store listing, privacy policy, ASO, monetization). Named "3R" rather than "3.5" to avoid colliding with Phase 3's own sub-issue decimal numbering (#40–#44, "Phase 3.1"–"Phase 3.5"). Phase 3 epic #3 stays open (#44 remaining) and resumes after this phase. Phase 8 (#8) reuses this phase's signing/CI infrastructure later. |
+| 2026-08-04 | Spike outcome mid-Phase-3R: Task 3's `gradle-play-publisher` plugin pinned to 4.0.0 instead of the plan's originally-specified 3.12.1 — the entire GPP 3.x line (tried 3.12.1 and the latest 3.x, 3.13.0) fails to *apply* (not just resolve) under this repo's AGP 9.3.1: `Extension of type 'BaseAppModuleExtension' does not exist`, a documented upstream incompatibility (Triple-T/gradle-play-publisher#1182) since AGP 9 removed that extension in favor of `ApplicationExtension`. GPP's own 4.0.0 release explicitly adds AGP 9 support and requires it ("stay on GPP 3.x if you don't wish to upgrade"). The `play {}` DSL used (`serviceAccountCredentials`/`track`/`defaultToAppBundles`) applied unchanged under 4.0.0 — no other build changes were needed. |
 
 ## 8. Monetization & ASO summary
 

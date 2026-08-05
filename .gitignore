@@ -9,6 +9,7 @@ captures/
 .cxx/
 *.keystore
 *.jks
+play-service-account.json
 .kotlin/
 .claude/settings.local.json
 .claude/worktrees
