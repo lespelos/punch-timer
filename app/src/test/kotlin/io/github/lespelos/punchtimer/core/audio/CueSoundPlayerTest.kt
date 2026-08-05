@@ -1,25 +1,48 @@
 package io.github.lespelos.punchtimer.core.audio
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
 import io.github.lespelos.punchtimer.core.timer.TestClock
 import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CueSoundPlayerTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun TestScope.createSettingsRepository(): SettingsRepository {
+        val workoutStore =
+            PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("workout_config.preferences_pb") },
+            )
+        val musicStore =
+            PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("music_settings.preferences_pb") },
+            )
+        return SettingsRepository(workoutStore, musicStore)
+    }
+
     @Test
     fun `construction preloads both cues`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
+            val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
 
-            CueSoundPlayer(adapter, repository, backgroundScope)
+            CueSoundPlayer(adapter, settings, repository, backgroundScope)
 
             assertEquals(listOf(Cue.GONG.rawResId, Cue.BIP.rawResId), adapter.loadedResIds)
         }
@@ -28,8 +51,9 @@ class CueSoundPlayerTest {
     fun `event delivered before load completes still plays once loading finishes`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
+            val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
-            CueSoundPlayer(adapter, repository, backgroundScope)
+            CueSoundPlayer(adapter, settings, repository, backgroundScope)
             runCurrent() // loads are issued but NOT completed yet — this is the race window
 
             repository.start(
@@ -56,8 +80,9 @@ class CueSoundPlayerTest {
     fun `WarningReached maps to BIP and PhaseChanged maps to GONG, Finished plays nothing`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
+            val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
-            CueSoundPlayer(adapter, repository, backgroundScope)
+            CueSoundPlayer(adapter, settings, repository, backgroundScope)
             runCurrent()
             adapter.completeAllLoads()
             runCurrent()
@@ -85,8 +110,9 @@ class CueSoundPlayerTest {
     fun `a failed load leaves the other cue playable and does not wedge readiness`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
+            val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
-            CueSoundPlayer(adapter, repository, backgroundScope)
+            CueSoundPlayer(adapter, settings, repository, backgroundScope)
             runCurrent()
 
             adapter.completeLoad(0, status = 1) // GONG (loaded first) fails
@@ -113,5 +139,32 @@ class CueSoundPlayerTest {
             advanceTimeBy(400)
             runCurrent()
             assertEquals(listOf(2), adapter.playedSoundIds) // no new entry: GONG unavailable, readiness wasn't wedged
+        }
+
+    @Test
+    fun `no cue plays when cueSoundsEnabled is false`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val settings = createSettingsRepository()
+            settings.updateCueSoundsEnabled(false)
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            CueSoundPlayer(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            adapter.completeAllLoads()
+            runCurrent()
+
+            repository.start(
+                WorkoutConfig(
+                    rounds = 2,
+                    prepDurationMs = 0,
+                    workDurationMs = 1_000,
+                    restDurationMs = 1_000,
+                    warningOffsetMs = 0,
+                ),
+            )
+            advanceTimeBy(1_000) // would be PhaseChanged -> GONG if enabled
+            runCurrent()
+
+            assertTrue(adapter.playedSoundIds.isEmpty())
         }
 }

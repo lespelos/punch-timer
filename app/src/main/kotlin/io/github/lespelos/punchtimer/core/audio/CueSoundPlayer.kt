@@ -1,10 +1,14 @@
 package io.github.lespelos.punchtimer.core.audio
 
+import io.github.lespelos.punchtimer.core.data.MusicSettings
+import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
 import io.github.lespelos.punchtimer.core.timer.TimerEvent
 import io.github.lespelos.punchtimer.di.ApplicationScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,12 +20,16 @@ class CueSoundPlayer
     @Inject
     constructor(
         private val soundPool: SoundPoolAdapter,
+        settingsRepository: SettingsRepository,
         repository: WorkoutStateRepository,
         @ApplicationScope scope: CoroutineScope,
     ) {
         private val soundIds = mutableMapOf<Cue, Int?>()
         private val readyDeferred = CompletableDeferred<Unit>()
         private var pendingLoads = Cue.entries.size
+
+        private val musicSettings =
+            settingsRepository.musicSettings.stateIn(scope, SharingStarted.Eagerly, MusicSettings())
 
         init {
             val cueBySoundId = mutableMapOf<Int, Cue>()
@@ -48,6 +56,7 @@ class CueSoundPlayer
         }
 
         private suspend fun play(cue: Cue) {
+            if (!musicSettings.value.cueSoundsEnabled) return
             readyDeferred.await()
             soundIds[cue]?.let { soundPool.play(it) }
         }
