@@ -43,7 +43,6 @@ private fun rememberHomeContentModifier(innerPadding: PaddingValues): Modifier =
         .padding(16.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Suppress("LongMethod") // Compose UI: single cohesive screen layout with Scaffold + form fields
 @Composable
 fun HomeScreen(
     onStarted: () -> Unit,
@@ -52,7 +51,6 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     Scaffold(
         topBar = {
@@ -69,55 +67,78 @@ fun HomeScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        HomeFormFields(
             modifier = rememberHomeContentModifier(innerPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            uiState = uiState,
+            onRoundsChanged = viewModel::onRoundsChanged,
+            onPrepChanged = viewModel::onPrepChanged,
+            onWorkChanged = viewModel::onWorkChanged,
+            onRestChanged = viewModel::onRestChanged,
+            onStartClick = {
+                val intent =
+                    Intent(context, WorkoutService::class.java).apply {
+                        action = WorkoutService.ACTION_START
+                    }
+                ContextCompat.startForegroundService(context, intent)
+                onStarted()
+            },
+        )
+    }
+}
+
+@Composable
+@Suppress("LongParameterList") // Callbacks for all form fields are needed
+private fun HomeFormFields(
+    modifier: Modifier,
+    uiState: HomeUiState,
+    onRoundsChanged: (String) -> Unit,
+    onPrepChanged: (String) -> Unit,
+    onWorkChanged: (String) -> Unit,
+    onRestChanged: (String) -> Unit,
+    onStartClick: () -> Unit,
+) {
+    val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = uiState.roundsText,
+            onValueChange = onRoundsChanged,
+            label = { Text(stringResource(R.string.home_label_rounds)) },
+            isError = uiState.roundsError,
+            supportingText = { if (uiState.roundsError) Text(stringResource(R.string.home_error_rounds)) },
+            keyboardOptions = numberKeyboard,
+        )
+        OutlinedTextField(
+            value = uiState.prepText,
+            onValueChange = onPrepChanged,
+            label = { Text(stringResource(R.string.home_label_prep)) },
+            isError = uiState.prepError,
+            supportingText = { if (uiState.prepError) Text(stringResource(R.string.home_error_prep)) },
+            keyboardOptions = numberKeyboard,
+        )
+        OutlinedTextField(
+            value = uiState.workText,
+            onValueChange = onWorkChanged,
+            label = { Text(stringResource(R.string.home_label_work)) },
+            isError = uiState.workError,
+            supportingText = { if (uiState.workError) Text(stringResource(R.string.home_error_work)) },
+            keyboardOptions = numberKeyboard,
+        )
+        OutlinedTextField(
+            value = uiState.restText,
+            onValueChange = onRestChanged,
+            label = { Text(stringResource(R.string.home_label_rest)) },
+            isError = uiState.restError,
+            supportingText = { if (uiState.restError) Text(stringResource(R.string.home_error_rest)) },
+            keyboardOptions = numberKeyboard,
+        )
+        Button(
+            enabled = uiState.canStart,
+            onClick = onStartClick,
         ) {
-            OutlinedTextField(
-                value = uiState.roundsText,
-                onValueChange = viewModel::onRoundsChanged,
-                label = { Text(stringResource(R.string.home_label_rounds)) },
-                isError = uiState.roundsError,
-                supportingText = { if (uiState.roundsError) Text(stringResource(R.string.home_error_rounds)) },
-                keyboardOptions = numberKeyboard,
-            )
-            OutlinedTextField(
-                value = uiState.prepText,
-                onValueChange = viewModel::onPrepChanged,
-                label = { Text(stringResource(R.string.home_label_prep)) },
-                isError = uiState.prepError,
-                supportingText = { if (uiState.prepError) Text(stringResource(R.string.home_error_prep)) },
-                keyboardOptions = numberKeyboard,
-            )
-            OutlinedTextField(
-                value = uiState.workText,
-                onValueChange = viewModel::onWorkChanged,
-                label = { Text(stringResource(R.string.home_label_work)) },
-                isError = uiState.workError,
-                supportingText = { if (uiState.workError) Text(stringResource(R.string.home_error_work)) },
-                keyboardOptions = numberKeyboard,
-            )
-            OutlinedTextField(
-                value = uiState.restText,
-                onValueChange = viewModel::onRestChanged,
-                label = { Text(stringResource(R.string.home_label_rest)) },
-                isError = uiState.restError,
-                supportingText = { if (uiState.restError) Text(stringResource(R.string.home_error_rest)) },
-                keyboardOptions = numberKeyboard,
-            )
-            Button(
-                enabled = uiState.canStart,
-                onClick = {
-                    val intent =
-                        Intent(context, WorkoutService::class.java).apply {
-                            action = WorkoutService.ACTION_START
-                        }
-                    ContextCompat.startForegroundService(context, intent)
-                    onStarted()
-                },
-            ) {
-                Text(stringResource(R.string.home_action_start))
-            }
+            Text(stringResource(R.string.home_action_start))
         }
     }
 }
