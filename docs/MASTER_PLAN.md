@@ -134,6 +134,9 @@ App Remote SDK: OAuth, in-app playlist selection, per-phase work/rest playlists,
 - Instrumented Compose UI test infra (`androidTest` + `createComposeRule`), deferred from #42: no CI emulator step exists and this dev machine's 4GB RAM isn't a comfortable emulator host alongside Gradle/Kotlin daemons — revisit if/when either constraint changes.
 - Replace the placeholder `res/raw/gong.wav` / `bip.wav` cue sounds (synthetic tones from Phase 2) with real recorded/licensed audio — not an engineering task, needs the user to source or produce assets; noted during Phase 3 dogfooding (2026-08-06).
 - Home/Timer/Settings screen UX refinements from Phase 3 dogfooding (2026-08-06) — user has ideas but hadn't written them down yet as of this entry; capture specifics here once available.
+- Keep-screen-on option during a workout (`FLAG_KEEP_SCREEN_ON` or equivalent), user-toggleable.
+- Text-to-speech announcement of the current round number (e.g. "Round 3") at round changes, as an alternative/complement to the audio cue tones.
+- Complex workout mode: warm-up phase + work/rest with custom repetitions, and per-round-configurable durations so effort can be mixed within a single workout (not just uniform work/rest across all rounds).
 
 ## 6. Risk register
 
