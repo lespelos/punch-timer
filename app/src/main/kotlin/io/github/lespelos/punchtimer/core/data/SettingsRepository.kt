@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
+import io.github.lespelos.punchtimer.di.AppSettingsStore
 import io.github.lespelos.punchtimer.di.MusicSettingsStore
 import io.github.lespelos.punchtimer.di.WorkoutConfigStore
 import kotlinx.coroutines.flow.Flow
@@ -30,14 +32,21 @@ private val pauseDuringWorkKey = booleanPreferencesKey("pause_during_work")
 private val duckingEnabledKey = booleanPreferencesKey("ducking_enabled")
 private val cueSoundsEnabledKey = booleanPreferencesKey("cue_sounds_enabled")
 
+private val themeKey = stringPreferencesKey("theme")
+private val hapticsEnabledKey = booleanPreferencesKey("haptics_enabled")
+private val keepScreenOnEnabledKey = booleanPreferencesKey("keep_screen_on_enabled")
+
 private val defaultMusicSettings = MusicSettings()
+private val defaultAppSettings = AppSettings()
 
 @Singleton
+@Suppress("TooManyFunctions") // one small update fn per persisted field, following the established pattern
 class SettingsRepository
     @Inject
     constructor(
         @WorkoutConfigStore private val workoutConfigStore: DataStore<Preferences>,
         @MusicSettingsStore private val musicSettingsStore: DataStore<Preferences>,
+        @AppSettingsStore private val appSettingsStore: DataStore<Preferences>,
     ) {
         val workoutConfig: Flow<WorkoutConfig> =
             workoutConfigStore.data.map { prefs ->
@@ -57,6 +66,17 @@ class SettingsRepository
                     pauseDuringWork = prefs[pauseDuringWorkKey] ?: defaultMusicSettings.pauseDuringWork,
                     duckingEnabled = prefs[duckingEnabledKey] ?: defaultMusicSettings.duckingEnabled,
                     cueSoundsEnabled = prefs[cueSoundsEnabledKey] ?: defaultMusicSettings.cueSoundsEnabled,
+                )
+            }
+
+        val appSettings: Flow<AppSettings> =
+            appSettingsStore.data.map { prefs ->
+                AppSettings(
+                    theme =
+                        prefs[themeKey]?.let { raw -> AppTheme.entries.find { it.name == raw } }
+                            ?: defaultAppSettings.theme,
+                    hapticsEnabled = prefs[hapticsEnabledKey] ?: defaultAppSettings.hapticsEnabled,
+                    keepScreenOnEnabled = prefs[keepScreenOnEnabledKey] ?: defaultAppSettings.keepScreenOnEnabled,
                 )
             }
 
@@ -93,4 +113,12 @@ class SettingsRepository
 
         suspend fun updateCueSoundsEnabled(enabled: Boolean) =
             updatePreference(musicSettingsStore, cueSoundsEnabledKey, enabled)
+
+        suspend fun updateTheme(theme: AppTheme) = updatePreference(appSettingsStore, themeKey, theme.name)
+
+        suspend fun updateHapticsEnabled(enabled: Boolean) =
+            updatePreference(appSettingsStore, hapticsEnabledKey, enabled)
+
+        suspend fun updateKeepScreenOnEnabled(enabled: Boolean) =
+            updatePreference(appSettingsStore, keepScreenOnEnabledKey, enabled)
     }

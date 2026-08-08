@@ -38,4 +38,15 @@ object SettingsDataStoreModule {
             corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
             produceFile = { context.preferencesDataStoreFile("music_settings") },
         )
+
+    @Provides
+    @Singleton
+    @AppSettingsStore
+    fun provideAppSettingsStore(
+        @ApplicationContext context: Context,
+    ): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            produceFile = { context.preferencesDataStoreFile("app_settings") },
+        )
 }

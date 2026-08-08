@@ -60,6 +60,7 @@ class MusicSettingsViewModelTest {
         return SettingsRepository(
             workoutConfigStore = createStore(scope, File(tempFolder.root, "workout_config.preferences_pb")),
             musicSettingsStore = createStore(scope, File(tempFolder.root, "music_settings.preferences_pb")),
+            appSettingsStore = createStore(scope, File(tempFolder.root, "app_settings.preferences_pb")),
         )
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.lespelos.punchtimer.R
+import io.github.lespelos.punchtimer.core.data.AppTheme
 import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.core.timer.formatDuration
 import io.github.lespelos.punchtimer.ui.theme.PunchTimerTheme
@@ -210,7 +211,7 @@ private fun previewState(
 @Composable
 @Suppress("UnusedPrivateMember") // Used by Compose preview system
 private fun TimerScreenWorkPreview() {
-    PunchTimerTheme {
+    PunchTimerTheme(theme = AppTheme.SYSTEM) {
         TimerScreenContent(
             uiState = previewState(Phase.WORK, isMusicPausedByUs = true),
             onPauseResumeClick = {},
@@ -226,7 +227,7 @@ private fun TimerScreenWorkPreview() {
 @Composable
 @Suppress("UnusedPrivateMember") // Used by Compose preview system
 private fun TimerScreenRestPreview() {
-    PunchTimerTheme {
+    PunchTimerTheme(theme = AppTheme.SYSTEM) {
         TimerScreenContent(
             uiState = previewState(Phase.REST, isDucking = true),
             onPauseResumeClick = {},
@@ -242,7 +243,7 @@ private fun TimerScreenRestPreview() {
 @Composable
 @Suppress("UnusedPrivateMember") // Used by Compose preview system
 private fun TimerScreenPrepPreview() {
-    PunchTimerTheme {
+    PunchTimerTheme(theme = AppTheme.SYSTEM) {
         TimerScreenContent(
             uiState = previewState(Phase.PREP),
             onPauseResumeClick = {},

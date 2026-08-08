@@ -3,6 +3,8 @@ package io.github.lespelos.punchtimer.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,10 +32,12 @@ class SettingsRepositoryTest {
         scope: CoroutineScope,
         workoutConfigFile: File,
         musicSettingsFile: File,
+        appSettingsFile: File,
     ): SettingsRepository =
         SettingsRepository(
             workoutConfigStore = createStore(scope, workoutConfigFile),
             musicSettingsStore = createStore(scope, musicSettingsFile),
+            appSettingsStore = createStore(scope, appSettingsFile),
         )
 
     /**
@@ -50,11 +54,12 @@ class SettingsRepositoryTest {
         scope: CoroutineScope,
         workoutConfigFile: File,
         musicSettingsFile: File,
+        appSettingsFile: File,
     ): SettingsRepository {
         var attempt = 0
         while (true) {
             try {
-                return createRepository(scope, workoutConfigFile, musicSettingsFile)
+                return createRepository(scope, workoutConfigFile, musicSettingsFile, appSettingsFile)
             } catch (e: IllegalStateException) {
                 attempt++
                 if (attempt >= 20) throw e
@@ -72,6 +77,7 @@ class SettingsRepositoryTest {
                     CoroutineScope(Dispatchers.IO + job),
                     File(tempFolder.root, "workout_config.preferences_pb"),
                     File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
                 )
 
             val config = repository.workoutConfig.first()
@@ -92,9 +98,26 @@ class SettingsRepositoryTest {
                     CoroutineScope(Dispatchers.IO + job),
                     File(tempFolder.root, "workout_config.preferences_pb"),
                     File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
                 )
 
             assertEquals(MusicSettings(), repository.musicSettings.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `appSettings defaults match AppSettings' own defaults`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
+                )
+
+            assertEquals(AppSettings(), repository.appSettings.first())
             job.cancelAndJoin()
         }
 
@@ -103,12 +126,14 @@ class SettingsRepositoryTest {
         runBlocking {
             val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
             val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
             val job1 = Job()
-            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateRounds(8)
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile).updateRounds(8)
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
             assertEquals(8, reopened.workoutConfig.first().rounds)
             job2.cancelAndJoin()
         }
@@ -118,12 +143,15 @@ class SettingsRepositoryTest {
         runBlocking {
             val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
             val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
             val job1 = Job()
-            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateWarningOffset(15_000)
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .updateWarningOffset(15_000)
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
             assertEquals(15_000L, reopened.workoutConfig.first().warningOffsetMs)
             job2.cancelAndJoin()
         }
@@ -133,12 +161,15 @@ class SettingsRepositoryTest {
         runBlocking {
             val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
             val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
             val job1 = Job()
-            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile).updateDuckingEnabled(false)
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .updateDuckingEnabled(false)
             job1.cancelAndJoin()
 
             val job2 = Job()
-            val reopened = reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
             assertEquals(false, reopened.musicSettings.first().duckingEnabled)
             job2.cancelAndJoin()
         }
@@ -152,6 +183,7 @@ class SettingsRepositoryTest {
                     CoroutineScope(Dispatchers.IO + job),
                     File(tempFolder.root, "workout_config.preferences_pb"),
                     File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
                 )
 
             repository.updatePauseDuringRest(true)
@@ -164,12 +196,74 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `updateTheme persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .updateTheme(AppTheme.DARK)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
+            assertEquals(AppTheme.DARK, reopened.appSettings.first().theme)
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `an unrecognized persisted theme value falls back to SYSTEM instead of throwing`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job = Job()
+            val scope = CoroutineScope(Dispatchers.IO + job)
+            val appStore = createStore(scope, appFile)
+            appStore.edit { it[stringPreferencesKey("theme")] = "SEPIA" }
+
+            val repository =
+                SettingsRepository(
+                    workoutConfigStore = createStore(scope, workoutFile),
+                    musicSettingsStore = createStore(scope, musicFile),
+                    appSettingsStore = appStore,
+                )
+
+            assertEquals(AppTheme.SYSTEM, repository.appSettings.first().theme)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `updateHapticsEnabled and updateKeepScreenOnEnabled persist independently`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
+                )
+
+            repository.updateHapticsEnabled(false)
+            repository.updateKeepScreenOnEnabled(false)
+
+            val settings = repository.appSettings.first()
+            assertEquals(false, settings.hapticsEnabled)
+            assertEquals(false, settings.keepScreenOnEnabled)
+            job.cancelAndJoin()
+        }
+
+    @Test
     fun `every field round-trips together across a fresh set of DataStore instances`() =
         runBlocking {
             val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
             val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
             val job1 = Job()
-            val repository1 = createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile)
+            val repository1 = createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
 
             repository1.updateRounds(6)
             repository1.updatePrepDuration(5_000)
@@ -180,11 +274,14 @@ class SettingsRepositoryTest {
             repository1.updatePauseDuringWork(true)
             repository1.updateDuckingEnabled(false)
             repository1.updateCueSoundsEnabled(false)
+            repository1.updateTheme(AppTheme.LIGHT)
+            repository1.updateHapticsEnabled(false)
+            repository1.updateKeepScreenOnEnabled(false)
             job1.cancelAndJoin()
 
             val job2 = Job()
             val repository2 =
-                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile)
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
 
             assertEquals(
                 WorkoutConfig(
@@ -204,6 +301,10 @@ class SettingsRepositoryTest {
                     cueSoundsEnabled = false,
                 ),
                 repository2.musicSettings.first(),
+            )
+            assertEquals(
+                AppSettings(theme = AppTheme.LIGHT, hapticsEnabled = false, keepScreenOnEnabled = false),
+                repository2.appSettings.first(),
             )
             job2.cancelAndJoin()
         }

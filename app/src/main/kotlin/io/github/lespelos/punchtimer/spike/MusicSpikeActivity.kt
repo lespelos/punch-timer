@@ -29,13 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import io.github.lespelos.punchtimer.core.data.AppTheme
 import io.github.lespelos.punchtimer.ui.theme.PunchTimerTheme
 
 class MusicSpikeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            PunchTimerTheme {
+            PunchTimerTheme(theme = AppTheme.SYSTEM) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     MusicSpikeScreen()
                 }

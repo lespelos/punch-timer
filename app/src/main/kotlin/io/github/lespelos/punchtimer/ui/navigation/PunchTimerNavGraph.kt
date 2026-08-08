@@ -6,14 +6,18 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.lespelos.punchtimer.ui.home.HomeScreen
+import io.github.lespelos.punchtimer.ui.settings.AppSettingsScreen
 import io.github.lespelos.punchtimer.ui.settings.MusicSettingsScreen
+import io.github.lespelos.punchtimer.ui.settings.SettingsHubScreen
 import io.github.lespelos.punchtimer.ui.timer.TimerCompleteScreen
 import io.github.lespelos.punchtimer.ui.timer.TimerScreen
 
 const val HOME_ROUTE = "home"
 const val TIMER_ROUTE = "timer"
 const val TIMER_COMPLETE_ROUTE = "timer_complete"
-const val SETTINGS_ROUTE = "settings"
+const val SETTINGS_HUB_ROUTE = "settings_hub"
+const val MUSIC_SETTINGS_ROUTE = "settings/music"
+const val APP_SETTINGS_ROUTE = "settings/app"
 
 @Composable
 fun PunchTimerNavGraph(navController: NavHostController = rememberNavController()) {
@@ -21,7 +25,7 @@ fun PunchTimerNavGraph(navController: NavHostController = rememberNavController(
         composable(HOME_ROUTE) {
             HomeScreen(
                 onStarted = { navController.navigate(TIMER_ROUTE) },
-                onSettingsClick = { navController.navigate(SETTINGS_ROUTE) },
+                onSettingsClick = { navController.navigate(SETTINGS_HUB_ROUTE) },
             )
         }
         composable(TIMER_ROUTE) {
@@ -37,8 +41,18 @@ fun PunchTimerNavGraph(navController: NavHostController = rememberNavController(
         composable(TIMER_COMPLETE_ROUTE) {
             TimerCompleteScreen(onDone = { navController.popBackStack(HOME_ROUTE, inclusive = false) })
         }
-        composable(SETTINGS_ROUTE) {
+        composable(SETTINGS_HUB_ROUTE) {
+            SettingsHubScreen(
+                onBack = { navController.popBackStack() },
+                onMusicSettingsClick = { navController.navigate(MUSIC_SETTINGS_ROUTE) },
+                onAppSettingsClick = { navController.navigate(APP_SETTINGS_ROUTE) },
+            )
+        }
+        composable(MUSIC_SETTINGS_ROUTE) {
             MusicSettingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(APP_SETTINGS_ROUTE) {
+            AppSettingsScreen(onBack = { navController.popBackStack() })
         }
     }
 }

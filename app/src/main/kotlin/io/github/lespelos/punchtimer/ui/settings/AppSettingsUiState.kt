@@ -1,0 +1,10 @@
+package io.github.lespelos.punchtimer.ui.settings
+
+import io.github.lespelos.punchtimer.core.data.AppTheme
+
+data class AppSettingsUiState(
+    val theme: AppTheme = AppTheme.SYSTEM,
+    val hapticsEnabled: Boolean = true,
+    val keepScreenOnEnabled: Boolean = true,
+    val isLoaded: Boolean = false,
+)

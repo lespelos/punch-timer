@@ -35,7 +35,12 @@ class MediaKeyMusicControllerTest {
                 scope = backgroundScope,
                 produceFile = { tempFolder.newFile("music_settings.preferences_pb") },
             )
-        return SettingsRepository(workoutStore, musicStore)
+        val appStore =
+            PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("app_settings.preferences_pb") },
+            )
+        return SettingsRepository(workoutStore, musicStore, appStore)
     }
 
     @Test
