@@ -36,6 +36,9 @@ private val themeKey = stringPreferencesKey("theme")
 private val hapticsEnabledKey = booleanPreferencesKey("haptics_enabled")
 private val keepScreenOnEnabledKey = booleanPreferencesKey("keep_screen_on_enabled")
 
+private val hasSeenOnboardingKey = booleanPreferencesKey("has_seen_onboarding")
+private val hasRequestedNotificationPermissionKey = booleanPreferencesKey("has_requested_notification_permission")
+
 private val defaultMusicSettings = MusicSettings()
 private val defaultAppSettings = AppSettings()
 
@@ -80,6 +83,12 @@ class SettingsRepository
                 )
             }
 
+        val hasSeenOnboarding: Flow<Boolean> =
+            appSettingsStore.data.map { prefs -> prefs[hasSeenOnboardingKey] ?: false }
+
+        val hasRequestedNotificationPermission: Flow<Boolean> =
+            appSettingsStore.data.map { prefs -> prefs[hasRequestedNotificationPermissionKey] ?: false }
+
         private suspend fun <T> updatePreference(
             store: DataStore<Preferences>,
             key: Preferences.Key<T>,
@@ -121,4 +130,9 @@ class SettingsRepository
 
         suspend fun updateKeepScreenOnEnabled(enabled: Boolean) =
             updatePreference(appSettingsStore, keepScreenOnEnabledKey, enabled)
+
+        suspend fun markOnboardingSeen() = updatePreference(appSettingsStore, hasSeenOnboardingKey, true)
+
+        suspend fun markNotificationPermissionRequested() =
+            updatePreference(appSettingsStore, hasRequestedNotificationPermissionKey, true)
     }

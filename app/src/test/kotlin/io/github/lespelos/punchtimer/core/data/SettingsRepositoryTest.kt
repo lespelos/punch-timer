@@ -308,4 +308,72 @@ class SettingsRepositoryTest {
             )
             job2.cancelAndJoin()
         }
+
+    @Test
+    fun `hasSeenOnboarding defaults to false`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
+                )
+
+            assertEquals(false, repository.hasSeenOnboarding.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `markOnboardingSeen persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .markOnboardingSeen()
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
+            assertEquals(true, reopened.hasSeenOnboarding.first())
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `hasRequestedNotificationPermission defaults to false`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
+                )
+
+            assertEquals(false, repository.hasRequestedNotificationPermission.first())
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `markNotificationPermissionRequested persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .markNotificationPermissionRequested()
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
+            assertEquals(true, reopened.hasRequestedNotificationPermission.first())
+            job2.cancelAndJoin()
+        }
 }

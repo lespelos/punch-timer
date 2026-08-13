@@ -114,4 +114,29 @@ class AppSettingsViewModelTest {
             assertFalse(viewModel.uiState.value.keepScreenOnEnabled)
             assertFalse(repository.appSettings.first { !it.keepScreenOnEnabled }.keepScreenOnEnabled)
         }
+
+    @Test
+    fun `initial state loads hasRequestedNotificationPermission`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            repository.markNotificationPermissionRequested()
+
+            val viewModel = AppSettingsViewModel(repository)
+            val state = viewModel.uiState.first { it.isLoaded }
+
+            assertEquals(true, state.hasRequestedNotificationPermission)
+        }
+
+    @Test
+    fun `onNotificationPermissionRequested updates state and persists`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            val viewModel = AppSettingsViewModel(repository)
+            viewModel.uiState.first { it.isLoaded }
+
+            viewModel.onNotificationPermissionRequested()
+
+            assertEquals(true, viewModel.uiState.value.hasRequestedNotificationPermission)
+            assertEquals(true, repository.hasRequestedNotificationPermission.first())
+        }
 }

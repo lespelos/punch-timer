@@ -6,5 +6,6 @@ data class AppSettingsUiState(
     val theme: AppTheme = AppTheme.SYSTEM,
     val hapticsEnabled: Boolean = true,
     val keepScreenOnEnabled: Boolean = true,
+    val hasRequestedNotificationPermission: Boolean = false,
     val isLoaded: Boolean = false,
 )

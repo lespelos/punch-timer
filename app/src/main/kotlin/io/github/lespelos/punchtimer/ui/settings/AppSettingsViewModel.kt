@@ -25,11 +25,13 @@ class AppSettingsViewModel
         init {
             viewModelScope.launch {
                 val app = settingsRepository.appSettings.first()
+                val hasRequestedNotificationPermission = settingsRepository.hasRequestedNotificationPermission.first()
                 _uiState.update {
                     it.copy(
                         theme = app.theme,
                         hapticsEnabled = app.hapticsEnabled,
                         keepScreenOnEnabled = app.keepScreenOnEnabled,
+                        hasRequestedNotificationPermission = hasRequestedNotificationPermission,
                         isLoaded = true,
                     )
                 }
@@ -49,5 +51,10 @@ class AppSettingsViewModel
         fun onKeepScreenOnChanged(enabled: Boolean) {
             _uiState.update { it.copy(keepScreenOnEnabled = enabled) }
             viewModelScope.launch { settingsRepository.updateKeepScreenOnEnabled(enabled) }
+        }
+
+        fun onNotificationPermissionRequested() {
+            _uiState.update { it.copy(hasRequestedNotificationPermission = true) }
+            viewModelScope.launch { settingsRepository.markNotificationPermissionRequested() }
         }
     }

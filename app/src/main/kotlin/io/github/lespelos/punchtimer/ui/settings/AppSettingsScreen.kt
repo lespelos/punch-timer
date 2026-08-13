@@ -1,9 +1,18 @@
 package io.github.lespelos.punchtimer.ui.settings
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +28,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,11 +36,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.data.AppTheme
 
@@ -46,17 +62,20 @@ fun AppSettingsScreen(
         onThemeChanged = viewModel::onThemeChanged,
         onHapticsChanged = viewModel::onHapticsChanged,
         onKeepScreenOnChanged = viewModel::onKeepScreenOnChanged,
+        onNotificationPermissionRequested = viewModel::onNotificationPermissionRequested,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongParameterList") // Callbacks for all settings controls are needed
 fun AppSettingsScreenContent(
     uiState: AppSettingsUiState,
     onBack: () -> Unit,
     onThemeChanged: (AppTheme) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
+    onNotificationPermissionRequested: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -79,19 +98,24 @@ fun AppSettingsScreenContent(
             onThemeChanged = onThemeChanged,
             onHapticsChanged = onHapticsChanged,
             onKeepScreenOnChanged = onKeepScreenOnChanged,
+            onNotificationPermissionRequested = onNotificationPermissionRequested,
         )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Suppress("LongMethod") // Theme row, language row, and two switch rows are all needed
+@Suppress(
+    "LongMethod", // Theme row, language row, two switch rows, and the notification row are all needed
+    "LongParameterList", // Callbacks for all settings controls are needed
+)
 private fun AppSettingsBody(
     innerPadding: PaddingValues,
     uiState: AppSettingsUiState,
     onThemeChanged: (AppTheme) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
+    onNotificationPermissionRequested: () -> Unit,
 ) {
     val context = LocalContext.current
     var languageTag by remember { mutableStateOf(currentLanguageTag()) }
@@ -155,5 +179,75 @@ private fun AppSettingsBody(
             checked = uiState.keepScreenOnEnabled,
             onCheckedChange = onKeepScreenOnChanged,
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            NotificationPermissionRow(
+                hasRequestedBefore = uiState.hasRequestedNotificationPermission,
+                onPermissionRequested = onNotificationPermissionRequested,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionRow(
+    hasRequestedBefore: Boolean,
+    onPermissionRequested: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    fun checkGranted() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    var isGranted by remember { mutableStateOf(checkGranted()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
+        isGranted = checkGranted()
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            isGranted = granted
+        }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.app_settings_label_notifications))
+        if (isGranted) {
+            Text(stringResource(R.string.app_settings_notifications_granted))
+        } else {
+            TextButton(onClick = {
+                val activity = context as Activity
+                val canShowRationale =
+                    ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                if (!hasRequestedBefore || canShowRationale) {
+                    onPermissionRequested()
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null),
+                        ),
+                    )
+                }
+            }) {
+                Text(
+                    stringResource(
+                        if (hasRequestedBefore) {
+                            R.string.app_settings_notifications_denied
+                        } else {
+                            R.string.app_settings_notifications_off
+                        },
+                    ),
+                )
+            }
+        }
     }
 }

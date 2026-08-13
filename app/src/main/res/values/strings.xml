@@ -57,4 +57,16 @@
   <string name="timer_complete_done">Done</string>
   <string name="timer_complete_rounds">%1$d rounds</string>
   <string name="timer_complete_duration">Total: %1$s</string>
+  <string name="onboarding_usp_title">We handle your music</string>
+  <string name="onboarding_usp_body">PunchTimer automatically pauses and resumes your music between rounds, and ducks the volume for audio cues — so you never have to touch your player mid-workout.</string>
+  <string name="onboarding_action_next">Next</string>
+  <string name="onboarding_action_skip">Skip</string>
+  <string name="onboarding_permission_title">Stay on track</string>
+  <string name="onboarding_permission_body">Allow notifications to see your workout\'s live status — round, phase, and time remaining — right from your lock screen.</string>
+  <string name="onboarding_action_enable_notifications">Enable notifications</string>
+  <string name="onboarding_action_not_now">Not now</string>
+  <string name="app_settings_label_notifications">Workout notifications</string>
+  <string name="app_settings_notifications_granted">Granted</string>
+  <string name="app_settings_notifications_denied">Denied — tap to enable</string>
+  <string name="app_settings_notifications_off">Off — tap to enable</string>
 </resources>
