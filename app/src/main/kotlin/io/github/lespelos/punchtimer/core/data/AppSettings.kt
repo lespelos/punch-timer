@@ -6,4 +6,5 @@ data class AppSettings(
     val theme: AppTheme = AppTheme.SYSTEM,
     val hapticsEnabled: Boolean = true,
     val keepScreenOnEnabled: Boolean = true,
+    val pauseOnCallEnabled: Boolean = true,
 )

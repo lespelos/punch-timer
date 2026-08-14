@@ -139,4 +139,29 @@ class AppSettingsViewModelTest {
             assertEquals(true, viewModel.uiState.value.hasRequestedNotificationPermission)
             assertEquals(true, repository.hasRequestedNotificationPermission.first())
         }
+
+    @Test
+    fun `initial state loads pauseOnCallEnabled`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            repository.updatePauseOnCallEnabled(false)
+
+            val viewModel = AppSettingsViewModel(repository)
+            val state = viewModel.uiState.first { it.isLoaded }
+
+            assertFalse(state.pauseOnCallEnabled)
+        }
+
+    @Test
+    fun `toggling pause on call updates state and persists`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            val viewModel = AppSettingsViewModel(repository)
+            viewModel.uiState.first { it.isLoaded }
+
+            viewModel.onPauseOnCallChanged(false)
+
+            assertFalse(viewModel.uiState.value.pauseOnCallEnabled)
+            assertFalse(repository.appSettings.first { !it.pauseOnCallEnabled }.pauseOnCallEnabled)
+        }
 }

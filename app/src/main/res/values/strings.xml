@@ -35,6 +35,7 @@
   <string name="app_settings_language_english">English</string>
   <string name="app_settings_label_haptics">Haptics</string>
   <string name="app_settings_label_keep_screen_on">Keep screen on during workout</string>
+  <string name="app_settings_label_pause_on_call">Pause workout during calls</string>
   <string name="settings_hub_title">Settings</string>
   <string name="settings_hub_music">Music &amp; sound</string>
   <string name="settings_hub_app">App settings</string>

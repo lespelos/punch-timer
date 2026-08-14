@@ -31,6 +31,7 @@ class AppSettingsViewModel
                         theme = app.theme,
                         hapticsEnabled = app.hapticsEnabled,
                         keepScreenOnEnabled = app.keepScreenOnEnabled,
+                        pauseOnCallEnabled = app.pauseOnCallEnabled,
                         hasRequestedNotificationPermission = hasRequestedNotificationPermission,
                         isLoaded = true,
                     )
@@ -51,6 +52,11 @@ class AppSettingsViewModel
         fun onKeepScreenOnChanged(enabled: Boolean) {
             _uiState.update { it.copy(keepScreenOnEnabled = enabled) }
             viewModelScope.launch { settingsRepository.updateKeepScreenOnEnabled(enabled) }
+        }
+
+        fun onPauseOnCallChanged(enabled: Boolean) {
+            _uiState.update { it.copy(pauseOnCallEnabled = enabled) }
+            viewModelScope.launch { settingsRepository.updatePauseOnCallEnabled(enabled) }
         }
 
         fun onNotificationPermissionRequested() {

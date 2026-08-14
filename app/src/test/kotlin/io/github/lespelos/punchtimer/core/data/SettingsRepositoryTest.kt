@@ -277,6 +277,7 @@ class SettingsRepositoryTest {
             repository1.updateTheme(AppTheme.LIGHT)
             repository1.updateHapticsEnabled(false)
             repository1.updateKeepScreenOnEnabled(false)
+            repository1.updatePauseOnCallEnabled(false)
             job1.cancelAndJoin()
 
             val job2 = Job()
@@ -303,7 +304,12 @@ class SettingsRepositoryTest {
                 repository2.musicSettings.first(),
             )
             assertEquals(
-                AppSettings(theme = AppTheme.LIGHT, hapticsEnabled = false, keepScreenOnEnabled = false),
+                AppSettings(
+                    theme = AppTheme.LIGHT,
+                    hapticsEnabled = false,
+                    keepScreenOnEnabled = false,
+                    pauseOnCallEnabled = false,
+                ),
                 repository2.appSettings.first(),
             )
             job2.cancelAndJoin()
@@ -374,6 +380,40 @@ class SettingsRepositoryTest {
             val reopened =
                 reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
             assertEquals(true, reopened.hasRequestedNotificationPermission.first())
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `pauseOnCallEnabled defaults to true`() =
+        runBlocking {
+            val job = Job()
+            val repository =
+                createRepository(
+                    CoroutineScope(Dispatchers.IO + job),
+                    File(tempFolder.root, "workout_config.preferences_pb"),
+                    File(tempFolder.root, "music_settings.preferences_pb"),
+                    File(tempFolder.root, "app_settings.preferences_pb"),
+                )
+
+            assertEquals(true, repository.appSettings.first().pauseOnCallEnabled)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun `updatePauseOnCallEnabled persists across a fresh DataStore instance on the same file`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job1 = Job()
+            createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+                .updatePauseOnCallEnabled(false)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
+            assertEquals(false, reopened.appSettings.first().pauseOnCallEnabled)
             job2.cancelAndJoin()
         }
 }

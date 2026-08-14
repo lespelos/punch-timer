@@ -62,6 +62,7 @@ fun AppSettingsScreen(
         onThemeChanged = viewModel::onThemeChanged,
         onHapticsChanged = viewModel::onHapticsChanged,
         onKeepScreenOnChanged = viewModel::onKeepScreenOnChanged,
+        onPauseOnCallChanged = viewModel::onPauseOnCallChanged,
         onNotificationPermissionRequested = viewModel::onNotificationPermissionRequested,
     )
 }
@@ -75,6 +76,7 @@ fun AppSettingsScreenContent(
     onThemeChanged: (AppTheme) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
+    onPauseOnCallChanged: (Boolean) -> Unit,
     onNotificationPermissionRequested: () -> Unit,
 ) {
     Scaffold(
@@ -98,6 +100,7 @@ fun AppSettingsScreenContent(
             onThemeChanged = onThemeChanged,
             onHapticsChanged = onHapticsChanged,
             onKeepScreenOnChanged = onKeepScreenOnChanged,
+            onPauseOnCallChanged = onPauseOnCallChanged,
             onNotificationPermissionRequested = onNotificationPermissionRequested,
         )
     }
@@ -106,7 +109,7 @@ fun AppSettingsScreenContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress(
-    "LongMethod", // Theme row, language row, two switch rows, and the notification row are all needed
+    "LongMethod", // Theme row, language row, three switch rows, and the notification row are all needed
     "LongParameterList", // Callbacks for all settings controls are needed
 )
 private fun AppSettingsBody(
@@ -115,6 +118,7 @@ private fun AppSettingsBody(
     onThemeChanged: (AppTheme) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
+    onPauseOnCallChanged: (Boolean) -> Unit,
     onNotificationPermissionRequested: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -178,6 +182,11 @@ private fun AppSettingsBody(
             label = stringResource(R.string.app_settings_label_keep_screen_on),
             checked = uiState.keepScreenOnEnabled,
             onCheckedChange = onKeepScreenOnChanged,
+        )
+        SettingsSwitchRow(
+            label = stringResource(R.string.app_settings_label_pause_on_call),
+            checked = uiState.pauseOnCallEnabled,
+            onCheckedChange = onPauseOnCallChanged,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             NotificationPermissionRow(

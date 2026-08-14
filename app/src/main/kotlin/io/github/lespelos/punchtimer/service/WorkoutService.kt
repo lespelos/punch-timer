@@ -7,6 +7,7 @@ import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.lespelos.punchtimer.core.audio.CueSoundPlayer
 import io.github.lespelos.punchtimer.core.audio.MusicController
+import io.github.lespelos.punchtimer.core.data.CallPauseCoordinator
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
@@ -38,6 +39,13 @@ class WorkoutService : Service() {
     // this field music would never pause/resume/duck.
     @Inject
     lateinit var musicController: MusicController
+
+    // Never referenced directly below - injecting it is what makes Hilt construct this singleton,
+    // which is what subscribes it to CallStateSource.isInCall and SettingsRepository.appSettings.
+    // Nothing else in the app injects CallPauseCoordinator, so without this field a call would
+    // never pause/resume the workout.
+    @Inject
+    lateinit var callPauseCoordinator: CallPauseCoordinator
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val throttle = NotificationThrottle()
