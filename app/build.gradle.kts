@@ -12,7 +12,7 @@ plugins {
 
 android {
     namespace = "io.github.lespelos.punchtimer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.lespelos.punchtimer"
