@@ -16,7 +16,7 @@ ktlintPlugin = "14.2.0"
 kotlinxCoroutines = "1.11.0"
 datastorePreferences = "1.2.1"
 hiltNavigationCompose = "1.4.0"
-navigationCompose = "2.10.1"
+navigationCompose = "2.10.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
