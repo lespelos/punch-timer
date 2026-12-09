@@ -1,11 +1,11 @@
 name: CI
 
 on:
+  # No paths-ignore: `build` is a required status check on main, so it must report on every PR.
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.gitignore'
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
