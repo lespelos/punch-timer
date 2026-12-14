@@ -36,7 +36,11 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // Only sign when CI passes a keystore (release.yml); otherwise `./gradlew build`
+            // (local clones, CodeQL autobuild) produces an unsigned release instead of failing.
+            if (findProperty("releaseStoreFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
