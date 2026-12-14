@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "io.github.lespelos.punchtimer"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (findProperty("releaseVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("releaseVersionName") as String?) ?: "0.1.0"
     }
