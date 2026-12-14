@@ -1,14 +1,24 @@
 # PunchTimer
 
-Android interval timer for boxing / HIIT / Tabata that **controls your music**:
-auto pause/resume between work and rest phases, volume ducking during audio cues.
+Android interval timer for boxing / HIIT / Tabata that **controls your music**.
 
-Kotlin · Jetpack Compose · Hilt. Roadmap and architecture: [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
+> **Status:** pre-1.0, in internal testing on Google Play. Not publicly available yet.
+
+## Features
+
+- **Auto pause/resume:** your music (Spotify, Deezer, …) pauses during rest and resumes when work starts, or the other way round.
+- **Ducking:** music volume dips briefly under the round warning, gong and transition beeps.
+- **Background-safe timer:** foreground service with drift-free timing that keeps running with the screen locked.
+- **Call handling:** the workout auto-pauses during a phone call.
+- Configurable rounds, work/rest/prep durations, warning offset, light/dark theme.
+
+Kotlin · Jetpack Compose · Hilt. Roadmap, architecture and decision log:
+[`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
 
 ## Build
 
-Requirements: JDK 17+ and an Android SDK with platform 36. Point
-`local.properties` at the SDK (not committed):
+Requirements: JDK 21 and an Android SDK with platform 37. Point
+`local.properties` at the SDK (never committed):
 
     sdk.dir=/path/to/android-sdk
 
@@ -19,4 +29,16 @@ Commands:
     ./gradlew ktlintCheck detekt   # static analysis (ktlintFormat auto-fixes style)
 
 CI (GitHub Actions) runs all three on every PR and uploads the debug APK as
-the `punchtimer-debug` artifact.
+the `punchtimer-debug` artifact. Pushing a `v*` tag builds a signed bundle and
+publishes it to the Play internal testing track.
+
+## Contributing & security
+
+Issues are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md). Please report
+vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
+
+## License
+
+**All rights reserved.** This is source-available, not open source. The code is
+public so you can read it, but you may not reuse, redistribute or publish it.
+The "PunchTimer" name and icon are not licensed for any use. See [`LICENSE`](LICENSE).

@@ -1,0 +1,38 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Set 3 rounds of 30s work / 10s rest
+        2. Start Spotify, then start the workout
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown on the app's Play Store page, or in Android Settings → Apps → PunchTimer.
+  - type: input
+    id: player
+    attributes:
+      label: Music player (if relevant)
+      placeholder: Spotify, Deezer, YouTube Music, ...
