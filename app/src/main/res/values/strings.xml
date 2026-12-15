@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">PunchTimer</string>
-  <string name="spike_app_name">PunchTimer Spike</string>
   <string name="workout_notification_channel_name">Workout timer</string>
   <string name="workout_notification_title">%1$s · Round %2$d/%3$d</string>
   <string name="workout_notification_pause">Pause</string>
