@@ -63,6 +63,7 @@ fun AppSettingsScreen(
         onHapticsChanged = viewModel::onHapticsChanged,
         onKeepScreenOnChanged = viewModel::onKeepScreenOnChanged,
         onPauseOnCallChanged = viewModel::onPauseOnCallChanged,
+        onTtsChanged = viewModel::onTtsChanged,
         onNotificationPermissionRequested = viewModel::onNotificationPermissionRequested,
     )
 }
@@ -77,6 +78,7 @@ fun AppSettingsScreenContent(
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
     onPauseOnCallChanged: (Boolean) -> Unit,
+    onTtsChanged: (Boolean) -> Unit,
     onNotificationPermissionRequested: () -> Unit,
 ) {
     Scaffold(
@@ -101,6 +103,7 @@ fun AppSettingsScreenContent(
             onHapticsChanged = onHapticsChanged,
             onKeepScreenOnChanged = onKeepScreenOnChanged,
             onPauseOnCallChanged = onPauseOnCallChanged,
+            onTtsChanged = onTtsChanged,
             onNotificationPermissionRequested = onNotificationPermissionRequested,
         )
     }
@@ -119,6 +122,7 @@ private fun AppSettingsBody(
     onHapticsChanged: (Boolean) -> Unit,
     onKeepScreenOnChanged: (Boolean) -> Unit,
     onPauseOnCallChanged: (Boolean) -> Unit,
+    onTtsChanged: (Boolean) -> Unit,
     onNotificationPermissionRequested: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -182,6 +186,11 @@ private fun AppSettingsBody(
             label = stringResource(R.string.app_settings_label_keep_screen_on),
             checked = uiState.keepScreenOnEnabled,
             onCheckedChange = onKeepScreenOnChanged,
+        )
+        SettingsSwitchRow(
+            label = stringResource(R.string.app_settings_label_tts),
+            checked = uiState.ttsEnabled,
+            onCheckedChange = onTtsChanged,
         )
         SettingsSwitchRow(
             label = stringResource(R.string.app_settings_label_pause_on_call),

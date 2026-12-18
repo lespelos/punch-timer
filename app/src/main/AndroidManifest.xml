@@ -10,6 +10,17 @@
        workout is active with the screen off; see WorkoutWakeLock (issue #16 drift fix). -->
   <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+  <!-- Normal permission, granted automatically at install - no runtime prompt. Used for phase-change
+       haptics (see WorkoutFeedback, issue #57). -->
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <!-- Package visibility (Android 11+): lets TextToSpeech find the device's TTS engine (issue #57). -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
   <application
     android:name=".PunchTimerApp"
     android:allowBackup="true"

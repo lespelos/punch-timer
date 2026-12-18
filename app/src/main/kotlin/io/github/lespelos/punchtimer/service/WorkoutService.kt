@@ -10,6 +10,7 @@ import io.github.lespelos.punchtimer.core.audio.MusicController
 import io.github.lespelos.punchtimer.core.data.CallPauseCoordinator
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
+import io.github.lespelos.punchtimer.core.feedback.WorkoutFeedback
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,13 @@ class WorkoutService : Service() {
     // never pause/resume the workout.
     @Inject
     lateinit var callPauseCoordinator: CallPauseCoordinator
+
+    // Never referenced directly below - injecting it is what makes Hilt construct this singleton,
+    // which is what subscribes it to repository.events/.state and SettingsRepository.appSettings.
+    // Nothing else in the app injects WorkoutFeedback, so without this field phase changes would
+    // never vibrate or be announced.
+    @Inject
+    lateinit var workoutFeedback: WorkoutFeedback
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val throttle = NotificationThrottle()

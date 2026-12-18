@@ -36,6 +36,7 @@ private val themeKey = stringPreferencesKey("theme")
 private val hapticsEnabledKey = booleanPreferencesKey("haptics_enabled")
 private val keepScreenOnEnabledKey = booleanPreferencesKey("keep_screen_on_enabled")
 private val pauseOnCallEnabledKey = booleanPreferencesKey("pause_on_call_enabled")
+private val ttsEnabledKey = booleanPreferencesKey("tts_enabled")
 
 private val hasSeenOnboardingKey = booleanPreferencesKey("has_seen_onboarding")
 private val hasRequestedNotificationPermissionKey = booleanPreferencesKey("has_requested_notification_permission")
@@ -82,6 +83,7 @@ class SettingsRepository
                     hapticsEnabled = prefs[hapticsEnabledKey] ?: defaultAppSettings.hapticsEnabled,
                     keepScreenOnEnabled = prefs[keepScreenOnEnabledKey] ?: defaultAppSettings.keepScreenOnEnabled,
                     pauseOnCallEnabled = prefs[pauseOnCallEnabledKey] ?: defaultAppSettings.pauseOnCallEnabled,
+                    ttsEnabled = prefs[ttsEnabledKey] ?: defaultAppSettings.ttsEnabled,
                 )
             }
 
@@ -135,6 +137,8 @@ class SettingsRepository
 
         suspend fun updatePauseOnCallEnabled(enabled: Boolean) =
             updatePreference(appSettingsStore, pauseOnCallEnabledKey, enabled)
+
+        suspend fun updateTtsEnabled(enabled: Boolean) = updatePreference(appSettingsStore, ttsEnabledKey, enabled)
 
         suspend fun markOnboardingSeen() = updatePreference(appSettingsStore, hasSeenOnboardingKey, true)
 

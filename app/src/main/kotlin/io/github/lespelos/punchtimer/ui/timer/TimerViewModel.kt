@@ -51,6 +51,11 @@ class TimerViewModel
                 }.collect { (state, settings) -> handleState(state, settings) }
             }
             viewModelScope.launch {
+                settingsRepository.appSettings.collect { app ->
+                    _uiState.update { it.copy(keepScreenOn = app.keepScreenOnEnabled) }
+                }
+            }
+            viewModelScope.launch {
                 repository.events.collect { event -> handleEvent(event) }
             }
         }

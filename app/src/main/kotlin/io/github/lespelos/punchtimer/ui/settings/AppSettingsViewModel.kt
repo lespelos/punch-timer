@@ -32,6 +32,7 @@ class AppSettingsViewModel
                         hapticsEnabled = app.hapticsEnabled,
                         keepScreenOnEnabled = app.keepScreenOnEnabled,
                         pauseOnCallEnabled = app.pauseOnCallEnabled,
+                        ttsEnabled = app.ttsEnabled,
                         hasRequestedNotificationPermission = hasRequestedNotificationPermission,
                         isLoaded = true,
                     )
@@ -57,6 +58,11 @@ class AppSettingsViewModel
         fun onPauseOnCallChanged(enabled: Boolean) {
             _uiState.update { it.copy(pauseOnCallEnabled = enabled) }
             viewModelScope.launch { settingsRepository.updatePauseOnCallEnabled(enabled) }
+        }
+
+        fun onTtsChanged(enabled: Boolean) {
+            _uiState.update { it.copy(ttsEnabled = enabled) }
+            viewModelScope.launch { settingsRepository.updateTtsEnabled(enabled) }
         }
 
         fun onNotificationPermissionRequested() {
