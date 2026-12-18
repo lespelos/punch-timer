@@ -116,6 +116,20 @@ class AppSettingsViewModelTest {
         }
 
     @Test
+    fun `toggling tts updates state and persists`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            val viewModel = AppSettingsViewModel(repository)
+            val initial = viewModel.uiState.first { it.isLoaded }
+            assertFalse(initial.ttsEnabled)
+
+            viewModel.onTtsChanged(true)
+
+            assertEquals(true, viewModel.uiState.value.ttsEnabled)
+            assertEquals(true, repository.appSettings.first { it.ttsEnabled }.ttsEnabled)
+        }
+
+    @Test
     fun `initial state loads hasRequestedNotificationPermission`() =
         runTest(testDispatcher) {
             val repository = createRepository()

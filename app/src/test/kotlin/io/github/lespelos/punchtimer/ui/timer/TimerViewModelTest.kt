@@ -105,6 +105,21 @@ class TimerViewModelTest {
         }
 
     @Test
+    fun `keepScreenOn follows the app-wide keep-screen-on setting`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val settingsRepository = createSettingsRepository()
+            val viewModel = TimerViewModel(workoutRepository, settingsRepository)
+            runCurrent()
+            assertTrue(viewModel.uiState.value.keepScreenOn) // setting defaults to on
+
+            settingsRepository.updateKeepScreenOnEnabled(false)
+            runCurrent()
+
+            assertFalse(viewModel.uiState.value.keepScreenOn)
+        }
+
+    @Test
     fun `pause and resume toggle isPaused via the repository`() =
         runTest(testDispatcher) {
             val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)

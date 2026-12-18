@@ -34,6 +34,9 @@
   <string name="app_settings_language_english">English</string>
   <string name="app_settings_label_haptics">Haptics</string>
   <string name="app_settings_label_keep_screen_on">Keep screen on during workout</string>
+  <string name="app_settings_label_tts">Announce rounds aloud</string>
+  <string name="tts_announce_round">Round %1$d</string>
+  <string name="tts_announce_rest">Rest</string>
   <string name="app_settings_label_pause_on_call">Pause workout during calls</string>
   <string name="settings_hub_title">Settings</string>
   <string name="settings_hub_music">Music &amp; sound</string>

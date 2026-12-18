@@ -7,6 +7,7 @@ data class AppSettingsUiState(
     val hapticsEnabled: Boolean = true,
     val keepScreenOnEnabled: Boolean = true,
     val pauseOnCallEnabled: Boolean = true,
+    val ttsEnabled: Boolean = false,
     val hasRequestedNotificationPermission: Boolean = false,
     val isLoaded: Boolean = false,
 )

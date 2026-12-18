@@ -7,4 +7,5 @@ data class AppSettings(
     val hapticsEnabled: Boolean = true,
     val keepScreenOnEnabled: Boolean = true,
     val pauseOnCallEnabled: Boolean = true,
+    val ttsEnabled: Boolean = false,
 )

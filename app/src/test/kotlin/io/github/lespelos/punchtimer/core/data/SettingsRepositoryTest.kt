@@ -278,6 +278,7 @@ class SettingsRepositoryTest {
             repository1.updateHapticsEnabled(false)
             repository1.updateKeepScreenOnEnabled(false)
             repository1.updatePauseOnCallEnabled(false)
+            repository1.updateTtsEnabled(true)
             job1.cancelAndJoin()
 
             val job2 = Job()
@@ -309,9 +310,29 @@ class SettingsRepositoryTest {
                     hapticsEnabled = false,
                     keepScreenOnEnabled = false,
                     pauseOnCallEnabled = false,
+                    ttsEnabled = true,
                 ),
                 repository2.appSettings.first(),
             )
+            job2.cancelAndJoin()
+        }
+
+    @Test
+    fun `ttsEnabled defaults to false and persists across a fresh DataStore instance`() =
+        runBlocking {
+            val workoutFile = File(tempFolder.root, "workout_config.preferences_pb")
+            val musicFile = File(tempFolder.root, "music_settings.preferences_pb")
+            val appFile = File(tempFolder.root, "app_settings.preferences_pb")
+            val job1 = Job()
+            val repository1 = createRepository(CoroutineScope(Dispatchers.IO + job1), workoutFile, musicFile, appFile)
+            assertEquals(false, repository1.appSettings.first().ttsEnabled)
+            repository1.updateTtsEnabled(true)
+            job1.cancelAndJoin()
+
+            val job2 = Job()
+            val reopened =
+                reopenRepositoryAfterRelease(CoroutineScope(Dispatchers.IO + job2), workoutFile, musicFile, appFile)
+            assertEquals(true, reopened.appSettings.first().ttsEnabled)
             job2.cancelAndJoin()
         }
 

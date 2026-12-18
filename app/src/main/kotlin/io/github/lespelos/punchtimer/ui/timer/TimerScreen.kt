@@ -16,12 +16,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ fun TimerScreen(
     }
 
     BackHandler(enabled = !uiState.isStarting) { viewModel.onStopClick() }
+    KeepScreenOnEffect(enabled = uiState.keepScreenOn && !uiState.isStarting)
 
     TimerScreenContent(
         uiState = uiState,
@@ -107,6 +110,17 @@ fun TimerScreenContent(
 
     if (uiState.showStopConfirmation) {
         StopConfirmationDialog(onConfirm = onConfirmStop, onDismiss = onCancelStop)
+    }
+}
+
+/** Holds the screen awake for as long as [enabled] is true (the window's `FLAG_KEEP_SCREEN_ON`, via
+ *  [View.keepScreenOn]); released again on toggle-off and when the Timer screen leaves composition. */
+@Composable
+private fun KeepScreenOnEffect(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
     }
 }
 

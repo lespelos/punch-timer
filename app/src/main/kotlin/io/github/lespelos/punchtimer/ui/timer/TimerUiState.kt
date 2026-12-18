@@ -12,4 +12,5 @@ data class TimerUiState(
     val isMusicPausedByUs: Boolean = false,
     val isDucking: Boolean = false,
     val showStopConfirmation: Boolean = false,
+    val keepScreenOn: Boolean = false,
 )
