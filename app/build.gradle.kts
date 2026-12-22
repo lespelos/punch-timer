@@ -89,6 +89,16 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.navigation.compose)
 
+    // Hilt 2.60.1 still depends on kotlin-metadata-jvm 2.3.21, which cannot read the metadata
+    // emitted by Kotlin 2.5. Force the Kotlin version onto the KSP processor classpath.
+    // Remove once Hilt ships a kotlin-metadata-jvm that supports current Kotlin metadata:
+    // https://github.com/google/dagger/issues/5415
+    constraints {
+        ksp(libs.kotlin.metadata.jvm) {
+            because("Hilt bundles a kotlin-metadata-jvm too old for Kotlin 2.5 metadata (google/dagger#5415)")
+        }
+    }
+
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
