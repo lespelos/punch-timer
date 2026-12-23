@@ -16,6 +16,9 @@ import kotlinx.coroutines.sync.withLock
 private const val DEFAULT_TICK_INTERVAL_MS = 200L
 private const val EVENTS_BUFFER_CAPACITY = 8
 
+/** A paused snapshot older than this is treated as abandoned (or as predating a reboot) on restore. */
+const val MAX_PAUSED_SNAPSHOT_AGE_MS = 60 * 60 * 1000L
+
 class TimerEngine(
     private val config: WorkoutConfig,
     private val clock: Clock,
@@ -53,6 +56,59 @@ class TimerEngine(
         phaseIndex = -1
         advanceToNextPhase(isInitial = true)
     }
+
+    /** Rebuilds an in-progress workout from [snapshot] (taken from this same [config]) using
+     *  `elapsedRealtime` math: a running snapshot is fast-forwarded through however many phases have
+     *  elapsed while the process was dead; a paused one resumes paused with its remaining time.
+     *  Emits no events (missed phases are not replayed). Returns false, leaving the engine idle, if
+     *  the workout would already be over, the snapshot is inconsistent with the config, or the clock
+     *  went backwards (reboot). Like [start], only valid on an idle engine. */
+    @Suppress("ReturnCount") // a flat list of independent "snapshot unusable" guards reads best
+    fun restore(snapshot: WorkoutSnapshot): Boolean {
+        if (_state.value != WorkoutState.Idle) return false
+        val sequence = buildPhaseSequence(config)
+        if (snapshot.phaseIndex !in sequence.indices) return false
+        val now = clock.elapsedRealtimeMs()
+        val paused = snapshot.pausedRemainingMs
+        var index = snapshot.phaseIndex
+        val remaining: Long
+        if (paused != null) {
+            val age = now - snapshot.savedAtMs
+            if (age < 0 || age > MAX_PAUSED_SNAPSHOT_AGE_MS) return false
+            remaining = paused.coerceIn(1, sequence[index].durationMs)
+        } else {
+            var elapsed = now - snapshot.phaseAnchorMs
+            if (elapsed < 0) return false
+            while (elapsed >= sequence[index].durationMs) {
+                elapsed -= sequence[index].durationMs
+                if (++index > sequence.lastIndex) return false
+            }
+            remaining = sequence[index].durationMs - elapsed
+            phaseAnchorMs = now - elapsed
+        }
+        phaseSequence = sequence
+        phaseIndex = index
+        // A warning already due when we come back would be stale (or was already fired before the kill).
+        warningFiredThisPhase = remaining <= config.warningOffsetMs
+        val spec = sequence[index]
+        _state.value =
+            WorkoutState.Running(spec.phase, spec.round, config.rounds, remaining, isPaused = paused != null)
+        if (paused == null) startTicking()
+        return true
+    }
+
+    /** Current state in restorable form, or null if no workout is in progress. */
+    suspend fun snapshot(): WorkoutSnapshot? =
+        mutex.withLock {
+            val current = _state.value as? WorkoutState.Running ?: return@withLock null
+            WorkoutSnapshot(
+                config = config,
+                phaseIndex = phaseIndex,
+                phaseAnchorMs = phaseAnchorMs,
+                pausedRemainingMs = if (current.isPaused) current.remainingMs else null,
+                savedAtMs = clock.elapsedRealtimeMs(),
+            )
+        }
 
     suspend fun pause() =
         mutex.withLock {

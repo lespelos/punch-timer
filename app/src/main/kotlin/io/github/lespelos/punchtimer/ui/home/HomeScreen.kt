@@ -21,6 +21,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val isWorkoutRunning by viewModel.isWorkoutRunning.collectAsState()
+    // A running workout (typically one restored after process death) belongs on the Timer screen.
+    LaunchedEffect(isWorkoutRunning) { if (isWorkoutRunning) onStarted() }
 
     Scaffold(
         topBar = {

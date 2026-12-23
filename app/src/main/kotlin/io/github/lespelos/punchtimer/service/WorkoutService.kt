@@ -3,6 +3,7 @@ package io.github.lespelos.punchtimer.service
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.lespelos.punchtimer.core.audio.CueSoundPlayer
@@ -75,12 +76,11 @@ class WorkoutService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        if (intent == null) {
-            // OS restarted us after a process kill (START_STICKY). There is no workout to
-            // restore in this issue's scope (Phase 4 owns process-death restore) - self-stop
-            // rather than risk a ForegroundServiceDidNotStartInTimeException from lingering
-            // without ever calling startForeground().
-            stopSelf()
+        if (intent == null || intent.action == ACTION_RESTORE) {
+            // intent == null: the OS restarted us after a process kill (START_STICKY). ACTION_RESTORE:
+            // MainActivity found a workout to restore on launch. Either way, rebuild it from the
+            // persisted snapshot; the state collector in onCreate then promotes us to foreground.
+            handleRestore()
             return START_STICKY
         }
         when (intent.action) {
@@ -107,6 +107,14 @@ class WorkoutService : Service() {
         }
     }
 
+    private fun handleRestore() {
+        serviceScope.launch {
+            // Nothing (usable) to restore: self-stop rather than linger without ever calling
+            // startForeground(), which would risk a ForegroundServiceDidNotStartInTimeException.
+            if (!repository.restore()) stopSelf()
+        }
+    }
+
     private suspend fun handleState(state: WorkoutState) {
         wakeLock.setWorkoutActive(state is WorkoutState.Running && !state.isPaused)
         when (state) {
@@ -114,7 +122,16 @@ class WorkoutService : Service() {
                 val content = throttle.accept(state.toNotificationContent()) ?: return
                 val notification = buildWorkoutNotification(this, content)
                 if (!isForeground) {
-                    startForeground(WORKOUT_NOTIFICATION_ID, notification)
+                    try {
+                        startForeground(WORKOUT_NOTIFICATION_ID, notification)
+                    } catch (e: IllegalStateException) {
+                        // Android 12+ may refuse a foreground start from the background (e.g. a
+                        // restart after a process kill). The restored workout keeps running in-process
+                        // and MainActivity retries from the foreground on the next launch.
+                        Log.w(TAG, "startForeground refused", e)
+                        stopSelf()
+                        return
+                    }
                     isForeground = true
                 } else {
                     NotificationManagerCompat.from(this).notify(WORKOUT_NOTIFICATION_ID, notification)
@@ -142,5 +159,7 @@ class WorkoutService : Service() {
         const val ACTION_PAUSE = "io.github.lespelos.punchtimer.action.PAUSE"
         const val ACTION_RESUME = "io.github.lespelos.punchtimer.action.RESUME"
         const val ACTION_STOP = "io.github.lespelos.punchtimer.action.STOP"
+        const val ACTION_RESTORE = "io.github.lespelos.punchtimer.action.RESTORE"
+        private const val TAG = "WorkoutService"
     }
 }

@@ -20,6 +20,7 @@ android {
         targetSdk = 36
         versionCode = (findProperty("releaseVersionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("releaseVersionName") as String?) ?: "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -93,6 +94,13 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    // Instrumented (device/emulator) tests: ./gradlew connectedDebugAndroidTest
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    kspAndroidTest(libs.hilt.compiler)
 }
 
 detekt {

@@ -4,10 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
+import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
+import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -65,6 +68,19 @@ class HomeViewModelTest {
         }
     }
 
+    private val shortWorkout =
+        WorkoutConfig(
+            rounds = 1,
+            prepDurationMs = 0,
+            workDurationMs = 60_000,
+            restDurationMs = 0,
+        )
+
+    // Shares the test dispatcher so the repository's engine ticks are driven by this test's scheduler.
+    private val workoutRepository by lazy {
+        WorkoutStateRepository({ 0L }, CoroutineScope(testDispatcher + SupervisorJob()))
+    }
+
     private fun createStore(
         scope: CoroutineScope,
         file: File,
@@ -89,7 +105,7 @@ class HomeViewModelTest {
             repository.updateWorkDuration(120_000)
             repository.updateRestDuration(30_000)
 
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             val state = viewModel.uiState.first { it.roundsText.isNotEmpty() }
 
             assertEquals("6", state.roundsText)
@@ -103,7 +119,7 @@ class HomeViewModelTest {
     fun `valid rounds edit clears error and persists`() =
         runTest(testDispatcher) {
             val repository = createRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.roundsText.isNotEmpty() }
 
             viewModel.onRoundsChanged("5")
@@ -118,7 +134,7 @@ class HomeViewModelTest {
         runTest(testDispatcher) {
             val repository = createRepository()
             repository.updateRounds(4)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.roundsText.isNotEmpty() }
 
             viewModel.onRoundsChanged("abc")
@@ -134,7 +150,7 @@ class HomeViewModelTest {
         runTest(testDispatcher) {
             val repository = createRepository()
             repository.updateRounds(4)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.roundsText.isNotEmpty() }
 
             viewModel.onRoundsChanged("0")
@@ -148,7 +164,7 @@ class HomeViewModelTest {
         runTest(testDispatcher) {
             val repository = createRepository()
             repository.updateWorkDuration(180_000)
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.workText.isNotEmpty() }
 
             viewModel.onWorkChanged("0")
@@ -162,7 +178,7 @@ class HomeViewModelTest {
     fun `prep and rest accept zero`() =
         runTest(testDispatcher) {
             val repository = createRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.prepText.isNotEmpty() }
 
             viewModel.onPrepChanged("0")
@@ -175,10 +191,34 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `isWorkoutRunning follows the workout repository state`() =
+        runTest(testDispatcher) {
+            val viewModel = HomeViewModel(createRepository(), workoutRepository)
+            assertFalse(viewModel.isWorkoutRunning.value)
+
+            workoutRepository.start(shortWorkout)
+            assertTrue(viewModel.isWorkoutRunning.first { it })
+
+            workoutRepository.stop()
+            assertFalse(viewModel.isWorkoutRunning.first { !it })
+        }
+
+    @Test
+    fun `isWorkoutRunning is already true when home opens onto a restored workout`() =
+        runTest(testDispatcher) {
+            workoutRepository.start(shortWorkout)
+
+            val viewModel = HomeViewModel(createRepository(), workoutRepository)
+
+            assertTrue(viewModel.isWorkoutRunning.value)
+            workoutRepository.stop()
+        }
+
+    @Test
     fun `canStart is false when any single field is invalid`() =
         runTest(testDispatcher) {
             val repository = createRepository()
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, workoutRepository)
             viewModel.uiState.first { it.restText.isNotEmpty() }
 
             viewModel.onRestChanged("-1")

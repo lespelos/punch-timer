@@ -4,10 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
+import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
+import io.github.lespelos.punchtimer.core.timer.WorkoutState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -19,9 +24,18 @@ class HomeViewModel
     @Inject
     constructor(
         private val settingsRepository: SettingsRepository,
+        workoutRepository: WorkoutStateRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState())
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+        /** True while a workout is running. Home is never the right screen then (e.g. the app was
+         *  reopened after its process died mid-workout and the workout was restored), so the screen
+         *  forwards to the Timer. */
+        val isWorkoutRunning: StateFlow<Boolean> =
+            workoutRepository.state
+                .map { it is WorkoutState.Running }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, workoutRepository.state.value is WorkoutState.Running)
 
         init {
             viewModelScope.launch {
