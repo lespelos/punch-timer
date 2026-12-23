@@ -90,6 +90,7 @@ Signing config (Play App Signing upload key), Play Console app entry, Gradle Pla
 
 ### Phase 4 — Robustness & polish → **v0.2** 🟡 — [#4](https://github.com/lespelos/punch-timer/issues/4)
 Audio-focus loss (calls), Android 13+ notification permission flow, process-death restore, keep-screen-on, haptics, optional TTS announcements, onboarding, app-wide settings, instrumented service-lifecycle tests. Decomposed into 5 sub-issues (see decision log, 2026-08-06): [#54](https://github.com/lespelos/punch-timer/issues/54) App-wide settings · [#55](https://github.com/lespelos/punch-timer/issues/55) Onboarding + notification permission · [#56](https://github.com/lespelos/punch-timer/issues/56) Audio focus loss handling · [#57](https://github.com/lespelos/punch-timer/issues/57) In-workout experience (screen-on/haptics/TTS) · [#58](https://github.com/lespelos/punch-timer/issues/58) Process-death restore + instrumented tests.
+**Status (2026-12-23):** workout-restore (#58, PR #115) is implemented and covered by unit tests (186 passing) and compiled instrumented tests, but **pending on-device validation** (swipe-away kill, low-memory kill, Play internal-testing build) — 🟡 not done; #58 exit criteria stay unchecked until verified on a device.
 **Exit:** workout survives lock/call/swipe-away/low-memory kill; clean fresh-install flow.
 
 ### Phase 5 — Presets & history → **v0.3** ⬜ — [#5](https://github.com/lespelos/punch-timer/issues/5)
