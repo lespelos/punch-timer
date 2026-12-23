@@ -28,7 +28,7 @@ Start a workout in seconds without a keyboard: pick a preset or adjust a few lar
 - **Strip:** `stripBlocks()` returns alternating WORK/REST blocks, at most 30 rounds, no trailing rest after the final round (only when all rounds are drawn), zero rests skipped; drawn as weighted boxes in `phaseColor()`.
 - **Music selector:** `MusicChoice` enum maps to the booleans (rest = true/false, work = false/true, never = false/false). When both are on (reachable from Settings) `musicChoiceOf` returns null: no option selected and nothing is rewritten until the user picks one.
 - **Start:** unchanged (`WorkoutService.ACTION_START`, then navigate). The existing "running workout → forward to Timer" effect stays.
-- **Decision (confirmed 2026-12-23):** the music selector is on Home.
+- **Decision / assumption (flagged for confirmation in the PR):** the music selector is on Home (the issue's default if unanswered). If the maintainer prefers a lighter Home, only the selector UI is removed; the mapping and repository function stay independent.
 
 ## Accessibility
 
