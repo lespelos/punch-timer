@@ -91,7 +91,7 @@ fun buildWorkoutNotification(
 
     return NotificationCompat
         .Builder(context, WORKOUT_CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(
             context.getString(
                 R.string.workout_notification_title,
