@@ -49,6 +49,8 @@ private val ACTION_HEIGHT = 56.dp
 private val MIN_TOUCH_TARGET = 48.dp
 private const val DONE_WEIGHT = 1.6f
 private const val LARGE_FONT_SCALE = 1.5f
+private val WORK_QUICK_PICKS = listOf(20, 60, 120, 180)
+private val PREP_QUICK_PICKS = listOf(0, 5, 10, 30)
 
 /**
  * Bottom sheet to pick a duration in minutes and seconds (wheels, quick picks, Cancel/Done).
@@ -213,14 +215,16 @@ private fun QuickPicks(
 
 @Preview(showBackground = true, widthDp = 412)
 @Composable
+@Suppress("UnusedPrivateMember") // Used by Compose preview system
 private fun DurationPickerContentLightPreview() {
-    PickerPreview(theme = AppTheme.LIGHT, initialSeconds = 180, minSeconds = 1, quickPicks = listOf(20, 60, 120, 180))
+    PickerPreview(theme = AppTheme.LIGHT, initialSeconds = 180, minSeconds = 1, quickPicks = WORK_QUICK_PICKS)
 }
 
 @Preview(showBackground = true, widthDp = 412)
 @Composable
+@Suppress("UnusedPrivateMember") // Used by Compose preview system
 private fun DurationPickerContentDarkPreview() {
-    PickerPreview(theme = AppTheme.DARK, initialSeconds = 47, minSeconds = 0, quickPicks = listOf(0, 5, 10, 30))
+    PickerPreview(theme = AppTheme.DARK, initialSeconds = 47, minSeconds = 0, quickPicks = PREP_QUICK_PICKS)
 }
 
 @Composable
