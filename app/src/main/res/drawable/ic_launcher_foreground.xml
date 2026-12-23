@@ -1,9 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A "P" that is also a music note; its bowl is the timer progress ring. Colours differ per build type. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="108dp"
   android:height="108dp"
   android:viewportWidth="108"
   android:viewportHeight="108">
-  <path
-    android:fillColor="#FFFFFF"
-    android:pathData="M30,54 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z" />
+  <group
+    android:scaleX="0.95"
+    android:scaleY="0.95"
+    android:translateX="2.7"
+    android:translateY="3.2">
+    <path
+      android:pathData="M74.36,44.02 A14.5,14.5 0 1 1 57.98,27.64"
+      android:strokeColor="@color/ic_launcher_symbol"
+      android:strokeWidth="9.5" />
+    <path
+      android:pathData="M62.02,27.64 A14.5,14.5 0 0 1 74.36,39.98"
+      android:strokeColor="@color/ic_launcher_accent"
+      android:strokeWidth="9.5" />
+    <path
+      android:fillColor="@color/ic_launcher_symbol"
+      android:pathData="M40.75,42 h9.5 v31 h-9.5 Z" />
+    <group
+      android:pivotX="40"
+      android:pivotY="73.5"
+      android:rotation="-20">
+      <path
+        android:fillColor="@color/ic_launcher_symbol"
+        android:pathData="M29.2,73.5 a10.8,8 0 1,0 21.6,0 a10.8,8 0 1,0 -21.6,0 Z" />
+    </group>
+  </group>
 </vector>
