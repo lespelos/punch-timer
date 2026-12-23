@@ -18,7 +18,7 @@
 - [x] **3. ViewModel (TDD)** — rewrite `HomeViewModelTest` → typed `HomeUiState` derived from DataStore flows; actions.
 - [x] **4. UI** — `HomeScreen` (scaffold, sheet host), `HomeComponents` (chips, stepper, rows, selector, bottom bar/strip), light/dark previews, strings (old text-field strings removed).
 - [x] **5. Docs** — spec, this plan, `MASTER_PLAN.md`.
-- [ ] **6. Build** — `ktlintCheck detekt testDebugUnitTest assembleDebug` on the build machine.
+- [x] **6. Build** — `ktlintCheck detekt testDebugUnitTest assembleDebug` on the build machine. Passed 2026-12-23: 212 unit tests (HomeLogicTest 11, HomeViewModelTest 14), 0 failures.
 - [ ] **7. Device verification (user, PR debug build)** — see PR checklist.
 
 ## Test-first steps per UI element
