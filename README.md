@@ -28,8 +28,8 @@ Commands:
     ./gradlew testDebugUnitTest    # JVM unit tests
     ./gradlew ktlintCheck detekt   # static analysis (ktlintFormat auto-fixes style)
 
-CI (GitHub Actions) runs all three on every PR and uploads the debug APK as
-the `punchtimer-debug` artifact. Pushing a `v*` tag builds a signed bundle and
+CI (GitHub Actions) runs all three on every PR and posts a link to an installable
+APK as a PR comment. It installs as "PunchTimer Dev", next to the Play version. Pushing a `v*` tag builds a signed bundle and
 publishes it to the Play internal testing track.
 
 ## Contributing & security

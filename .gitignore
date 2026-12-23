@@ -8,6 +8,8 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.keystore
+# Shared debug key: public by design, only signs the .debug app (see app/build.gradle.kts)
+!config/debug.keystore
 *.jks
 play-service-account.json
 .kotlin/
