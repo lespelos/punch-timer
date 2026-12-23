@@ -49,8 +49,10 @@ private val ACTION_HEIGHT = 56.dp
 private val MIN_TOUCH_TARGET = 48.dp
 private const val DONE_WEIGHT = 1.6f
 private const val LARGE_FONT_SCALE = 1.5f
+
 @Suppress("MagicNumber") // Preview sample data
 private val WORK_QUICK_PICKS = listOf(20, 60, 120, 180)
+
 @Suppress("MagicNumber") // Preview sample data
 private val PREP_QUICK_PICKS = listOf(0, 5, 10, 30)
 
