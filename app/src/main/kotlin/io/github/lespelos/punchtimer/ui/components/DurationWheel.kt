@@ -55,6 +55,7 @@ private const val UNIT_TEXT_SP = 17
  * Numbers are sized in dp (not sp) so a large system font scale cannot overflow the fixed-height rows; the unit label
  * and everything else around the wheels still scales.
  */
+@Suppress("LongParameterList") // Label, value and accessibility strings are all needed
 @Composable
 internal fun DurationWheel(
     label: String,

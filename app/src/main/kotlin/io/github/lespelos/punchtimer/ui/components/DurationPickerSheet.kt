@@ -60,6 +60,7 @@ private const val LARGE_FONT_SCALE = 1.5f
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@Suppress("LongParameterList") // Public API fixed by the issue
 fun DurationPickerSheet(
     title: String,
     initialSeconds: Int,
@@ -98,6 +99,7 @@ fun DurationPickerSheet(
 
 /** Sheet body, separate from [ModalBottomSheet] so it can be previewed. */
 @Composable
+@Suppress("LongParameterList") // Stateless body: all state and callbacks are hoisted
 internal fun DurationPickerContent(
     title: String,
     selectedSeconds: Int,
