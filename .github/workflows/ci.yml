@@ -15,6 +15,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      apk-url: ${{ steps.apk.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -25,21 +27,33 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # Built and uploaded first, so a lint or test failure doesn't prevent trying the app.
+      - name: Build debug APK
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          VERSION="pr-$PR_NUMBER-${HEAD_SHA:0:7}"
+          ./gradlew assembleDebug -PreleaseVersionName="$VERSION"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/punchtimer-$VERSION.apk"
+
+      - name: Upload debug APK
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/punchtimer-pr-*.apk
+          # Not zipped: the link downloads an .apk that a phone can install directly.
+          archive: false
+          retention-days: 14
+          # Same file name when the run is re-run on the same commit.
+          overwrite: true
+          if-no-files-found: error
+
       - name: Static analysis
         run: ./gradlew ktlintCheck detekt
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
-
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: punchtimer-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
 
       - name: Upload reports on failure
         if: failure()
@@ -48,3 +62,29 @@ jobs:
           name: reports
           path: app/build/reports
           retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
+
+  # Separate job so that the write permission is never available to the build itself.
+  comment:
+    needs: build
+    if: >-
+      always() && needs.build.outputs.apk-url != ''
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post the APK link on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          APK_URL: ${{ needs.build.outputs.apk-url }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          BODY="**[Install PunchTimer Dev]($APK_URL)** (\`${HEAD_SHA:0:7}\`, checks: $BUILD_RESULT)
+
+          Open this link on the phone while signed in to GitHub. The link expires after 14 days."
+          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "$BODY"

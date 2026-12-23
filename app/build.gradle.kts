@@ -23,6 +23,14 @@ android {
     }
 
     signingConfigs {
+        // Committed on purpose: one stable key lets any debug APK (every PR, every machine) install
+        // over the previous one. It never signs a release.
+        getByName("debug") {
+            storeFile = rootProject.file("config/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val storeFilePath = findProperty("releaseStoreFile") as String?
             if (storeFilePath != null) {
@@ -35,6 +43,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the Play version instead of conflicting with it.
+            applicationIdSuffix = ".debug"
+        }
         release {
             // Only sign when CI passes a keystore (release.yml); otherwise `./gradlew build`
             // (local clones, CodeQL autobuild) produces an unsigned release instead of failing.
