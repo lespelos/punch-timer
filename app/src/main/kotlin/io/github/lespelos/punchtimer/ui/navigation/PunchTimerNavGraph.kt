@@ -39,7 +39,8 @@ fun PunchTimerNavGraph(
         }
         composable(HOME_ROUTE) {
             HomeScreen(
-                onStarted = { navController.navigate(TIMER_ROUTE) },
+                // singleTop: Home both navigates on Start and when it sees a running workout.
+                onStarted = { navController.navigate(TIMER_ROUTE) { launchSingleTop = true } },
                 onSettingsClick = { navController.navigate(SETTINGS_HUB_ROUTE) },
             )
         }
