@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lespelos.punchtimer.R
+import io.github.lespelos.punchtimer.ui.theme.mainButtonColors
 
 @Composable
 fun OnboardingPermissionPage(
@@ -51,6 +52,7 @@ fun OnboardingPermissionPage(
                         onPermissionRequested()
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     },
+                    colors = mainButtonColors(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.onboarding_action_enable_notifications))

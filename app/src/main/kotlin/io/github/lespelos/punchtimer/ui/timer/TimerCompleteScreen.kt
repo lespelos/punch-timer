@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.formatDuration
+import io.github.lespelos.punchtimer.ui.theme.mainButtonColors
 
 @Composable
 fun TimerCompleteScreen(
@@ -38,7 +39,7 @@ fun TimerCompleteScreenContent(
         Text(stringResource(R.string.timer_complete_title))
         Text(stringResource(R.string.timer_complete_rounds, uiState.rounds))
         Text(stringResource(R.string.timer_complete_duration, formatDuration(uiState.totalDurationSeconds)))
-        Button(onClick = onDone) {
+        Button(onClick = onDone, colors = mainButtonColors()) {
             Text(stringResource(R.string.timer_complete_done))
         }
     }

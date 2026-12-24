@@ -43,6 +43,7 @@ import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.data.AppTheme
 import io.github.lespelos.punchtimer.core.timer.formatDuration
 import io.github.lespelos.punchtimer.ui.theme.PunchTimerTheme
+import io.github.lespelos.punchtimer.ui.theme.mainButtonColors
 import kotlinx.coroutines.launch
 
 private val ACTION_HEIGHT = 56.dp
@@ -140,6 +141,7 @@ internal fun DurationPickerContent(
             ) { Text(stringResource(R.string.duration_picker_cancel)) }
             Button(
                 onClick = onConfirm,
+                colors = mainButtonColors(),
                 enabled = isConfirmEnabled(selectedSeconds, minSeconds),
                 modifier = Modifier.weight(DONE_WEIGHT).heightIn(min = ACTION_HEIGHT),
             ) { Text(stringResource(R.string.duration_picker_done)) }
@@ -164,7 +166,7 @@ private fun Wheels(
                 Modifier
                     .fillMaxWidth()
                     .height(WHEEL_ITEM_HEIGHT)
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp)),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DurationWheel(

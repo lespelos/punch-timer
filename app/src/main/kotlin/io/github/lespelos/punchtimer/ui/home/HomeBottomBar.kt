@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.formatDuration
-import io.github.lespelos.punchtimer.ui.theme.phaseColor
+import io.github.lespelos.punchtimer.ui.theme.mainButtonColors
+import io.github.lespelos.punchtimer.ui.theme.markerColor
 
 private val START_HEIGHT = 76.dp
 private val START_SHAPE = RoundedCornerShape(38.dp)
@@ -58,6 +59,7 @@ fun HomeBottomBar(
                 onClick = onStart,
                 enabled = uiState.canStart,
                 shape = START_SHAPE,
+                colors = mainButtonColors(),
                 modifier = Modifier.fillMaxWidth().height(START_HEIGHT),
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(32.dp))
@@ -91,7 +93,7 @@ private fun SequenceStrip(
                 Modifier
                     .weight(block.seconds.toFloat())
                     .height(STRIP_HEIGHT)
-                    .background(phaseColor(block.phase)),
+                    .background(markerColor(block.phase)),
             )
         }
     }

@@ -3,4 +3,6 @@
   <color name="ic_launcher_background">#C4241C</color>
   <color name="ic_launcher_symbol">#FFFFFF</color>
   <color name="ic_launcher_accent">#F2A51E</color>
+  <!-- Window behind Compose: same as the theme background so there is no flash before the first frame. -->
+  <color name="window_background">#FFFFFF</color>
 </resources>

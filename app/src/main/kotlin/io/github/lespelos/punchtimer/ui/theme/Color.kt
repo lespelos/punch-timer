@@ -24,10 +24,6 @@ val OnPhasePrep = Ink
 val PhasePaused = Ink
 val OnPhasePaused = Color.White
 
-/** Destructive text action on a white card (stop dialog); 7:1 on white. */
-@Suppress("MagicNumber") // ARGB hex literal from the design maquette
-val DangerRed = Color(0xFFA51C15)
-
 fun phaseColor(phase: Phase): Color =
     when (phase) {
         Phase.WORK -> PhaseWork
@@ -42,12 +38,57 @@ fun onPhaseColor(phase: Phase): Color =
         Phase.PREP -> OnPhasePrep
     }
 
-// Maquette palette (docs/design/Maquette_PunchTimer.html): warm ink on white, brand red, blush cards.
-@Suppress("MagicNumber") // ARGB hex literal from the design maquette
-val Blush = Color(0xFFF6E9E6)
+/**
+ * Theme palette (docs/superpowers/specs/2026-12-24-dark-theme-design.md). One field per row of the design table;
+ * [LightPalette] and [DarkPalette] are the only places these hex values live.
+ */
+data class PunchPalette(
+    val background: Color,
+    val text: Color,
+    val card: Color,
+    /** Main button and active switch. */
+    val button: Color,
+    val onButton: Color,
+    /** Selected chip or segment. */
+    val selected: Color,
+    val onSelected: Color,
+    /** Red used for text (text buttons, section titles): lighter in the dark theme to stay readable. */
+    val redText: Color,
+    /** Rest marker and strip block (the full-screen rest background is [PhaseRest] in both themes). */
+    val restMarker: Color,
+    /** Outline and secondary text. */
+    val outline: Color,
+    val divider: Color,
+)
 
-@Suppress("MagicNumber") // ARGB hex literal from the design maquette
-val WarmOutline = Color(0xFF7A6460)
+@Suppress("MagicNumber") // ARGB hex literals from the design maquette
+val LightPalette =
+    PunchPalette(
+        background = Color(0xFFFFFFFF),
+        text = Ink,
+        card = Color(0xFFF6E9E6),
+        button = PhaseWork,
+        onButton = Color.White,
+        selected = Ink,
+        onSelected = Color.White,
+        redText = Color(0xFFA51C15),
+        restMarker = PhaseRest,
+        outline = Color(0xFF7A6460),
+        divider = Color(0xFFE6D8D4),
+    )
 
-@Suppress("MagicNumber") // ARGB hex literal from the design maquette
-val WarmDivider = Color(0xFFE6D8D4)
+@Suppress("MagicNumber") // ARGB hex literals from the design maquette
+val DarkPalette =
+    PunchPalette(
+        background = Ink,
+        text = Color(0xFFF6E9E6),
+        card = Color(0xFF2E2220),
+        button = PhaseWork,
+        onButton = Color.White,
+        selected = Color(0xFFF6E9E6),
+        onSelected = Ink,
+        redText = Color(0xFFFFB4AB),
+        restMarker = Color(0xFF2F9A74),
+        outline = Color(0xFFA8928D),
+        divider = Color(0xFF4A3C39),
+    )
