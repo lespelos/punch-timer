@@ -14,9 +14,10 @@ import javax.inject.Singleton
 /** Self-starting like [io.github.lespelos.punchtimer.core.audio.CueSoundPlayer]: constructing it
  *  (via Hilt injection into [io.github.lespelos.punchtimer.service.WorkoutService]) is what
  *  subscribes it to [CallStateSource.isInCall]. Auto-pauses/resumes the workout timer around a
- *  phone call, entirely independent of
- *  [io.github.lespelos.punchtimer.core.audio.MusicController]/`pausedByUs` - the user's music app
- *  reacts to the call's own audio focus request on its own, with no involvement from this class. */
+ *  phone call. It never talks to the music player itself: the user's music app reacts to the call's
+ *  own audio focus request, and since a paused workout also pauses the music
+ *  ([io.github.lespelos.punchtimer.core.audio.shouldPauseMusic]), the music controller follows this
+ *  pause/resume on its own (a PAUSE key during the call, a PLAY key once the workout resumes). */
 @Singleton
 class CallPauseCoordinator
     @Inject

@@ -388,4 +388,187 @@ class TimerViewModelTest {
             assertFalse(viewModel.uiState.value.showStopConfirmation)
             assertEquals(WorkoutState.Idle, workoutRepository.state.value)
         }
+
+    private val ringConfig =
+        WorkoutConfig(
+            rounds = 2,
+            prepDurationMs = 2_000,
+            workDurationMs = 10_000,
+            restDurationMs = 4_000,
+            warningOffsetMs = 0,
+        )
+
+    @Test
+    fun `ring progress follows the remaining time of each phase, is frozen while paused and full after a skip`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val viewModel = TimerViewModel(workoutRepository, createSettingsRepository())
+
+            workoutRepository.start(ringConfig)
+            runCurrent()
+            assertEquals(1f, viewModel.uiState.value.progress, 0f) // prep, full
+
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(0.5f, viewModel.uiState.value.progress, 0.05f)
+
+            viewModel.onPauseResumeClick()
+            runCurrent()
+            val frozen = viewModel.uiState.value.progress
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertEquals(frozen, viewModel.uiState.value.progress, 0f)
+
+            viewModel.onPauseResumeClick()
+            viewModel.onSkipClick() // PREP -> WORK
+            runCurrent()
+            assertEquals(Phase.WORK, viewModel.uiState.value.phase)
+            assertEquals(1f, viewModel.uiState.value.progress, 0f)
+        }
+
+    @Test
+    fun `next step is derived from the config the workout was started with`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val settingsRepository = createSettingsRepository()
+            val viewModel = TimerViewModel(workoutRepository, settingsRepository)
+
+            workoutRepository.start(ringConfig)
+            runCurrent()
+            assertEquals(NextStep.Work(10), viewModel.uiState.value.nextStep) // prep
+
+            // Changing the saved settings mid-workout must not change what the running workout shows.
+            settingsRepository.updateWorkoutSetup(
+                rounds = 9,
+                prepDurationMs = 1_000,
+                workDurationMs = 99_000,
+                restDurationMs = 77_000,
+            )
+            runCurrent()
+
+            workoutRepository.skip() // WORK round 1
+            runCurrent()
+            assertEquals(NextStep.Rest(4), viewModel.uiState.value.nextStep)
+
+            workoutRepository.skip() // REST
+            runCurrent()
+            assertEquals(NextStep.Work(10), viewModel.uiState.value.nextStep)
+
+            workoutRepository.skip() // WORK round 2 (last)
+            runCurrent()
+            assertEquals(NextStep.LastRound, viewModel.uiState.value.nextStep)
+        }
+
+    @Test
+    fun `opening the stop dialog pauses a running workout and Keep going resumes it`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val viewModel = TimerViewModel(workoutRepository, createSettingsRepository())
+            workoutRepository.start(ringConfig)
+            runCurrent()
+
+            viewModel.onStopClick()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.showStopConfirmation)
+            assertTrue(viewModel.uiState.value.isPaused)
+
+            viewModel.onCancelStop()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.showStopConfirmation)
+            assertFalse(viewModel.uiState.value.isPaused)
+        }
+
+    @Test
+    fun `closing the stop dialog keeps a workout that was already paused paused`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val viewModel = TimerViewModel(workoutRepository, createSettingsRepository())
+            workoutRepository.start(ringConfig)
+            runCurrent()
+            viewModel.onPauseResumeClick()
+            runCurrent()
+
+            viewModel.onStopClick()
+            viewModel.onCancelStop()
+            runCurrent()
+
+            assertFalse(viewModel.uiState.value.showStopConfirmation)
+            assertTrue(viewModel.uiState.value.isPaused)
+        }
+
+    @Test
+    fun `a second Stop click while the dialog is open does not forget that the workout was running`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val viewModel = TimerViewModel(workoutRepository, createSettingsRepository())
+            workoutRepository.start(ringConfig)
+            runCurrent()
+
+            viewModel.onStopClick()
+            runCurrent()
+            viewModel.onStopClick() // e.g. system back while the dialog is showing
+            runCurrent()
+            viewModel.onCancelStop()
+            runCurrent()
+
+            assertFalse(viewModel.uiState.value.isPaused)
+        }
+
+    @Test
+    fun `ending the workout from the dialog stops it without resuming`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val viewModel = TimerViewModel(workoutRepository, createSettingsRepository())
+            workoutRepository.start(ringConfig)
+            runCurrent()
+
+            viewModel.onStopClick()
+            runCurrent()
+            viewModel.onConfirmStop()
+            runCurrent()
+
+            assertEquals(WorkoutState.Idle, workoutRepository.state.value)
+            assertFalse(viewModel.uiState.value.showStopConfirmation)
+        }
+
+    @Test
+    fun `isMusicPausedByUs is also true while the workout is paused, when music control is on`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val settingsRepository = createSettingsRepository()
+            settingsRepository.updatePauseDuringWork(false)
+            settingsRepository.updatePauseDuringRest(true)
+            runCurrent()
+            val viewModel = TimerViewModel(workoutRepository, settingsRepository)
+            workoutRepository.start(ringConfig.copy(prepDurationMs = 0))
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isMusicPausedByUs) // WORK plays music
+
+            viewModel.onPauseResumeClick()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isMusicPausedByUs)
+
+            viewModel.onPauseResumeClick()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isMusicPausedByUs)
+        }
+
+    @Test
+    fun `isMusicPausedByUs stays false while paused when both pause toggles are off`() =
+        runTest(testDispatcher) {
+            val workoutRepository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            val settingsRepository = createSettingsRepository()
+            settingsRepository.updatePauseDuringWork(false)
+            settingsRepository.updatePauseDuringRest(false)
+            runCurrent()
+            val viewModel = TimerViewModel(workoutRepository, settingsRepository)
+            workoutRepository.start(ringConfig.copy(prepDurationMs = 0))
+            runCurrent()
+
+            viewModel.onPauseResumeClick()
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.isPaused)
+            assertFalse(viewModel.uiState.value.isMusicPausedByUs)
+        }
 }

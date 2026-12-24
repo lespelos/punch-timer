@@ -1,6 +1,7 @@
 package io.github.lespelos.punchtimer.core.audio
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import io.github.lespelos.punchtimer.core.data.FakeWorkoutSnapshotStore
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
 import io.github.lespelos.punchtimer.core.timer.Phase
@@ -12,6 +13,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -342,5 +344,139 @@ class MediaKeyMusicControllerTest {
             runCurrent()
 
             assertEquals(emptyList<Int>(), adapter.dispatchedKeyCodes)
+        }
+
+    private val twoRounds =
+        WorkoutConfig(
+            rounds = 2,
+            prepDurationMs = 0,
+            workDurationMs = 5_000,
+            restDurationMs = 3_000,
+            warningOffsetMs = 0,
+        )
+
+    @Test
+    fun `pausing the workout pauses the music and resuming resumes it`() =
+        runTest {
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository() // rest toggle on by default: WORK itself plays music
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            MediaKeyMusicController(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            repository.start(twoRounds)
+            runCurrent()
+            assertEquals(emptyList<Int>(), adapter.dispatchedKeyCodes)
+
+            repository.pause()
+            runCurrent()
+            assertEquals(listOf(PAUSE), adapter.dispatchedKeyCodes)
+
+            repository.resume()
+            runCurrent()
+            assertEquals(listOf(PAUSE, PLAY), adapter.dispatchedKeyCodes)
+        }
+
+    @Test
+    fun `with both pause toggles off, pausing the workout never touches the music`() =
+        runTest {
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository()
+            settings.updatePauseDuringRest(false)
+            settings.updatePauseDuringWork(false)
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            MediaKeyMusicController(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            repository.start(twoRounds)
+            runCurrent()
+
+            repository.pause()
+            runCurrent()
+            repository.resume()
+            runCurrent()
+
+            assertEquals(emptyList<Int>(), adapter.dispatchedKeyCodes)
+        }
+
+    @Test
+    fun `pausing during a phase that already pauses the music sends no extra key and stays paused on resume`() =
+        runTest {
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository()
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            MediaKeyMusicController(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            repository.start(twoRounds)
+            runCurrent()
+            repository.skip() // WORK -> REST: the rest toggle pauses the music
+            runCurrent()
+            assertEquals(listOf(PAUSE), adapter.dispatchedKeyCodes)
+
+            repository.pause()
+            runCurrent()
+            repository.resume()
+            runCurrent()
+
+            assertEquals(listOf(PAUSE), adapter.dispatchedKeyCodes)
+        }
+
+    @Test
+    fun `stopping a paused workout resumes the music exactly once`() =
+        runTest {
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository()
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            MediaKeyMusicController(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            repository.start(twoRounds)
+            runCurrent()
+            repository.pause()
+            runCurrent()
+
+            repository.stop()
+            runCurrent()
+
+            assertEquals(listOf(PAUSE, PLAY), adapter.dispatchedKeyCodes)
+        }
+
+    @Test
+    fun `skipping out of a paused rest resumes the music through the un-paused work phase`() =
+        runTest {
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository()
+            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+            MediaKeyMusicController(adapter, settings, repository, backgroundScope)
+            runCurrent()
+            repository.start(twoRounds)
+            runCurrent()
+            repository.skip() // REST: PAUSE
+            runCurrent()
+            repository.pause()
+            runCurrent()
+
+            repository.skip() // back to WORK, un-paused by the engine
+            runCurrent()
+
+            assertEquals(listOf(PAUSE, PLAY), adapter.dispatchedKeyCodes)
+        }
+
+    @Test
+    fun `a paused workout restored after process death pauses the music`() =
+        runTest {
+            val store = FakeWorkoutSnapshotStore()
+            val first = WorkoutStateRepository(TestClock(this), backgroundScope, store)
+            first.start(twoRounds)
+            runCurrent()
+            first.pause()
+            runCurrent()
+
+            val adapter = FakeMediaSessionAdapter()
+            val settings = createSettingsRepository()
+            val restored = WorkoutStateRepository(TestClock(this), backgroundScope, store)
+            MediaKeyMusicController(adapter, settings, restored, backgroundScope)
+            runCurrent()
+            assertTrue(restored.restore())
+            runCurrent()
+
+            assertEquals(listOf(PAUSE), adapter.dispatchedKeyCodes)
         }
 }

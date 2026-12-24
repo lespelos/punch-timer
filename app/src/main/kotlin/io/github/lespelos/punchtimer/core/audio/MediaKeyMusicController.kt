@@ -51,6 +51,12 @@ class MediaKeyMusicController
         // within that single collector coroutine.
         private var previousState: WorkoutState = WorkoutState.Idle
 
+        // What the pause decision is made from: the phase the workout is in and whether the workout
+        // itself is paused. Like previousState, only touched from the single collector (and from
+        // onPhaseChange(), which is called from it).
+        private var currentPhase: Phase = Phase.PREP
+        private var isWorkoutPaused = false
+
         private sealed interface Signal {
             data class Event(
                 val event: TimerEvent,
@@ -94,20 +100,37 @@ class MediaKeyMusicController
             val previous = previousState
             previousState = state
             when (state) {
-                WorkoutState.Idle, WorkoutState.Finished -> resumeIfPausedByUs()
-                is WorkoutState.Running ->
+                WorkoutState.Idle, WorkoutState.Finished -> {
+                    isWorkoutPaused = false
+                    resumeIfPausedByUs()
+                }
+                is WorkoutState.Running -> {
+                    isWorkoutPaused = state.isPaused
                     // TimerEngine suppresses PhaseChanged for the very first phase of a workout
                     // (advanceToNextPhase(isInitial = true)), so onPhaseChange() is never called for
                     // it via handleEvent(). Apply the same desired pause/resume state here instead,
-                    // the one time this Running state is the first one after an Idle/Finished state.
+                    // the one time this Running state is the first one after an Idle/Finished state
+                    // (this also covers a paused workout restored after process death). Otherwise
+                    // a pause/resume of the workout itself changes the desired state in place.
+                    currentPhase = state.phase
                     if (previous is WorkoutState.Idle || previous is WorkoutState.Finished) {
                         onPhaseChange(state.phase)
+                    } else {
+                        reconcile()
                     }
+                }
             }
         }
 
         override fun onPhaseChange(phase: Phase) {
-            val desired = desiredPauseState(phase, currentSettings.value)
+            currentPhase = phase
+            reconcile()
+        }
+
+        // Sends PAUSE/PLAY only when the desired state differs from what we already did, so the
+        // phase rule and the workout-pause rule can overlap without repeated or contradicting keys.
+        private fun reconcile() {
+            val desired = shouldPauseMusic(currentPhase, isWorkoutPaused, currentSettings.value)
             if (desired && !pausedByUs) {
                 adapter.dispatchMediaKey(KEYCODE_MEDIA_PAUSE)
                 pausedByUs = true
@@ -137,14 +160,4 @@ class MediaKeyMusicController
                 unduck()
             }
         }
-
-        private fun desiredPauseState(
-            phase: Phase,
-            settings: MusicSettings,
-        ): Boolean =
-            when (phase) {
-                Phase.WORK -> settings.pauseDuringWork
-                Phase.REST -> settings.pauseDuringRest
-                Phase.PREP -> false
-            }
     }

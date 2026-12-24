@@ -4,11 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.lespelos.punchtimer.core.audio.DUCK_HOLD_MS
+import io.github.lespelos.punchtimer.core.audio.shouldPauseMusic
 import io.github.lespelos.punchtimer.core.data.MusicSettings
 import io.github.lespelos.punchtimer.core.data.SettingsRepository
 import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
-import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.core.timer.TimerEvent
+import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -44,11 +45,19 @@ class TimerViewModel
 
         private var duckJob: Job? = null
 
+        // Whether closing the stop dialog should resume the workout: only if it was running when the
+        // dialog opened (an already paused workout stays paused).
+        private var resumeOnCancelStop = false
+
         init {
             viewModelScope.launch {
-                combine(repository.state, settingsRepository.musicSettings) { state, settings ->
-                    state to settings
-                }.collect { (state, settings) -> handleState(state, settings) }
+                combine(
+                    repository.state,
+                    settingsRepository.musicSettings,
+                    repository.activeConfig,
+                ) { state, settings, config ->
+                    Triple(state, settings, config)
+                }.collect { (state, settings, config) -> handleState(state, settings, config) }
             }
             viewModelScope.launch {
                 settingsRepository.appSettings.collect { app ->
@@ -63,6 +72,7 @@ class TimerViewModel
         private suspend fun handleState(
             state: WorkoutState,
             settings: MusicSettings,
+            config: WorkoutConfig?,
         ) {
             when (state) {
                 is WorkoutState.Running -> {
@@ -74,13 +84,20 @@ class TimerViewModel
                             round = state.round,
                             totalRounds = state.totalRounds,
                             remainingSeconds = ceil(state.remainingMs / MS_PER_SECOND).toInt(),
+                            progress =
+                                config?.let { c -> ringProgress(state.remainingMs, phaseDurationMs(state.phase, c)) }
+                                    ?: 0f,
+                            nextStep = config?.let { c -> nextStep(state.phase, state.round, c) },
                             isPaused = state.isPaused,
-                            isMusicPausedByUs = desiredPauseState(state.phase, settings),
+                            isMusicPausedByUs = shouldPauseMusic(state.phase, state.isPaused, settings),
                         )
                     }
                 }
                 WorkoutState.Idle ->
                     if (hasSeenRunning) {
+                        // The combined flow re-emits Idle when the active config is cleared right after
+                        // the state: navigate once only.
+                        hasSeenRunning = false
                         _navEvents.tryEmit(TimerNavEvent.NavigateToHome)
                     }
                 WorkoutState.Finished -> {
@@ -115,16 +132,6 @@ class TimerViewModel
                 }
         }
 
-        private fun desiredPauseState(
-            phase: Phase,
-            settings: MusicSettings,
-        ): Boolean =
-            when (phase) {
-                Phase.WORK -> settings.pauseDuringWork
-                Phase.REST -> settings.pauseDuringRest
-                Phase.PREP -> false
-            }
-
         fun onPauseResumeClick() {
             viewModelScope.launch {
                 if (_uiState.value.isPaused) repository.resume() else repository.pause()
@@ -135,15 +142,24 @@ class TimerViewModel
             viewModelScope.launch { repository.skip() }
         }
 
+        /** Opens the confirmation and pauses the workout while it is open. */
         fun onStopClick() {
+            val current = _uiState.value
+            if (current.showStopConfirmation) return
+            resumeOnCancelStop = !current.isPaused
             _uiState.update { it.copy(showStopConfirmation = true) }
+            if (resumeOnCancelStop) viewModelScope.launch { repository.pause() }
         }
 
         fun onCancelStop() {
+            if (!_uiState.value.showStopConfirmation) return
             _uiState.update { it.copy(showStopConfirmation = false) }
+            if (resumeOnCancelStop) viewModelScope.launch { repository.resume() }
+            resumeOnCancelStop = false
         }
 
         fun onConfirmStop() {
+            resumeOnCancelStop = false
             _uiState.update { it.copy(showStopConfirmation = false) }
             viewModelScope.launch { repository.stop() }
         }
