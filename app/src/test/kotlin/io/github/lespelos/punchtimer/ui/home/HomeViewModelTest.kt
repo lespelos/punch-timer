@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -27,25 +28,10 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * `HomeViewModel` fires-and-forgets writes via `viewModelScope.launch`, which write through to a
- * real DataStore actor. Awaiting that write from a test requires the write's coroutine to be on a
- * dispatcher the test can actually track to completion.
- *
- * Earlier attempts paired a `TestDispatcher` (or `Dispatchers.Unconfined`) for `Main` with a
- * *real* `Dispatchers.IO`-backed `CoroutineScope` for the repository's DataStore (mirroring
- * `SettingsRepositoryTest`, which is fine there because that test has no `Main` indirection and
- * awaits each write directly). That combination is provably racy here — reproduced empirically
- * with an isolated loop harness at a consistent 15-25% hang rate — because `runTest`'s scheduler
- * only tracks coroutines dispatched through *its own* `TestCoroutineScheduler`; work that hops to
- * a genuinely different real dispatcher (the DataStore's internal collector/actor bookkeeping on
- * `Dispatchers.IO`) is invisible to it, so `Flow.first { predicate }` can race the actor's
- * internal state transitions and hang forever.
- *
- * The fix: build the repository's backing `CoroutineScope` on the *same* `TestDispatcher`
- * instance used for `Dispatchers.Main`, so every coroutine involved — the ViewModel's
- * `viewModelScope.launch`, the DataStore's internal actor, and this test's own
- * `Flow.first { predicate }` collectors — is scheduled through one shared, single scheduler that
- * `runTest` can fully observe.
+ * `HomeViewModel` derives its state from the repository's DataStore flows and writes through
+ * `viewModelScope.launch`. As in the earlier Home/Timer ViewModel tests (decision log, 2026-08-02/03),
+ * the repository's backing scope is built on the *same* `TestDispatcher` used for `Dispatchers.Main`,
+ * so `runTest` observes every coroutine involved (the DataStore actor included) and nothing races.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -62,10 +48,11 @@ class HomeViewModelTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
+        // Cancel before resetMain: the VM's continuous collectors need Main to resume on cancellation.
         if (::repositoryJob.isInitialized) {
             repositoryJob.cancel()
         }
+        Dispatchers.resetMain()
     }
 
     private val shortWorkout =
@@ -96,98 +83,184 @@ class HomeViewModelTest {
         )
     }
 
+    private suspend fun HomeViewModel.loaded(): HomeUiState = uiState.first { it.loaded }
+
+    @Test
+    fun `start is disabled until the stored config has loaded`() =
+        runTest(testDispatcher) {
+            assertFalse(HomeUiState().canStart)
+            assertTrue(HomeViewModel(createRepository(), workoutRepository).loaded().canStart)
+        }
+
     @Test
     fun `initial state loads persisted config`() =
         runTest(testDispatcher) {
             val repository = createRepository()
-            repository.updateRounds(6)
-            repository.updatePrepDuration(5_000)
-            repository.updateWorkDuration(120_000)
-            repository.updateRestDuration(30_000)
+            repository.updateWorkoutSetup(6, 5_000, 120_000, 30_000)
 
-            val viewModel = HomeViewModel(repository, workoutRepository)
-            val state = viewModel.uiState.first { it.roundsText.isNotEmpty() }
+            val state = HomeViewModel(repository, workoutRepository).loaded()
 
-            assertEquals("6", state.roundsText)
-            assertEquals("5", state.prepText)
-            assertEquals("120", state.workText)
-            assertEquals("30", state.restText)
+            assertEquals(6, state.rounds)
+            assertEquals(5, state.prepSeconds)
+            assertEquals(120, state.workSeconds)
+            assertEquals(30, state.restSeconds)
             assertTrue(state.canStart)
         }
 
     @Test
-    fun `valid rounds edit clears error and persists`() =
+    fun `defaults load when nothing is stored`() =
         runTest(testDispatcher) {
-            val repository = createRepository()
-            val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.roundsText.isNotEmpty() }
+            val state = HomeViewModel(createRepository(), workoutRepository).loaded()
 
-            viewModel.onRoundsChanged("5")
-
-            assertEquals("5", viewModel.uiState.value.roundsText)
-            assertFalse(viewModel.uiState.value.roundsError)
-            assertEquals(5, repository.workoutConfig.first { it.rounds == 5 }.rounds)
+            assertEquals(1, state.rounds)
+            assertEquals(MusicChoice.DURING_REST, state.musicChoice)
         }
 
     @Test
-    fun `non-numeric rounds sets error and does not persist`() =
+    fun `selecting a preset writes all four values`() =
         runTest(testDispatcher) {
             val repository = createRepository()
-            repository.updateRounds(4)
             val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.roundsText.isNotEmpty() }
+            viewModel.loaded()
 
-            viewModel.onRoundsChanged("abc")
+            viewModel.onPresetSelected(HOME_PRESETS[1])
 
-            assertEquals("abc", viewModel.uiState.value.roundsText)
-            assertTrue(viewModel.uiState.value.roundsError)
-            assertFalse(viewModel.uiState.value.canStart)
-            assertEquals(4, repository.workoutConfig.first().rounds)
+            val config = repository.workoutConfig.first { it.rounds == 8 }
+            assertEquals(10_000L, config.prepDurationMs)
+            assertEquals(20_000L, config.workDurationMs)
+            assertEquals(10_000L, config.restDurationMs)
+            assertEquals(HOME_PRESETS[1], viewModel.uiState.value.selectedPreset)
         }
 
     @Test
-    fun `rounds of zero sets error and does not persist`() =
+    fun `changing a value deselects the preset and setting it back reselects it`() =
         runTest(testDispatcher) {
-            val repository = createRepository()
-            repository.updateRounds(4)
-            val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.roundsText.isNotEmpty() }
+            val viewModel = HomeViewModel(createRepository(), workoutRepository)
+            viewModel.loaded()
+            viewModel.onPresetSelected(HOME_PRESETS[0])
+            assertEquals(HOME_PRESETS[0], viewModel.uiState.value.selectedPreset)
 
-            viewModel.onRoundsChanged("0")
+            viewModel.onWorkChanged(170)
+            assertNull(viewModel.uiState.value.selectedPreset)
 
-            assertTrue(viewModel.uiState.value.roundsError)
-            assertEquals(4, repository.workoutConfig.first().rounds)
+            viewModel.onWorkChanged(180)
+            assertEquals(HOME_PRESETS[0], viewModel.uiState.value.selectedPreset)
         }
 
     @Test
-    fun `work duration of zero sets error and does not persist`() =
+    fun `total follows the state and matches the presets`() =
         runTest(testDispatcher) {
-            val repository = createRepository()
-            repository.updateWorkDuration(180_000)
-            val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.workText.isNotEmpty() }
+            val viewModel = HomeViewModel(createRepository(), workoutRepository)
+            viewModel.loaded()
 
-            viewModel.onWorkChanged("0")
-
-            assertTrue(viewModel.uiState.value.workError)
-            assertFalse(viewModel.uiState.value.canStart)
-            assertEquals(180_000L, repository.workoutConfig.first().workDurationMs)
+            viewModel.onPresetSelected(HOME_PRESETS[0])
+            assertEquals(47 * 60 + 10, viewModel.uiState.value.totalSeconds)
+            viewModel.onPresetSelected(HOME_PRESETS[1])
+            assertEquals(4 * 60, viewModel.uiState.value.totalSeconds)
+            viewModel.onPresetSelected(HOME_PRESETS[2])
+            assertEquals(9 * 60 + 50, viewModel.uiState.value.totalSeconds)
+            repeat(HOME_PRESETS[2].rounds) { viewModel.onRoundsDecrement() }
+            assertEquals(1, viewModel.uiState.value.rounds)
+            assertEquals(10 + 40, viewModel.uiState.value.totalSeconds)
         }
 
     @Test
-    fun `prep and rest accept zero`() =
+    fun `rounds stay within 1 and 99 and persist`() =
         runTest(testDispatcher) {
             val repository = createRepository()
             val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.prepText.isNotEmpty() }
+            viewModel.loaded()
 
-            viewModel.onPrepChanged("0")
-            viewModel.onRestChanged("0")
+            viewModel.onRoundsDecrement()
+            assertEquals(1, viewModel.uiState.value.rounds)
+            assertFalse(viewModel.uiState.value.canDecrementRounds)
 
-            assertFalse(viewModel.uiState.value.prepError)
-            assertFalse(viewModel.uiState.value.restError)
-            assertEquals(0L, repository.workoutConfig.first { it.prepDurationMs == 0L }.prepDurationMs)
-            assertEquals(0L, repository.workoutConfig.first { it.restDurationMs == 0L }.restDurationMs)
+            viewModel.onRoundsIncrement()
+            assertEquals(2, repository.workoutConfig.first { it.rounds == 2 }.rounds)
+
+            repeat(200) { viewModel.onRoundsIncrement() }
+            assertEquals(99, viewModel.uiState.value.rounds)
+            assertFalse(viewModel.uiState.value.canIncrementRounds)
+        }
+
+    @Test
+    fun `stored rounds above 99 display and are untouched until a button is pressed`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            repository.updateRounds(120)
+            val viewModel = HomeViewModel(repository, workoutRepository)
+
+            assertEquals(120, viewModel.loaded().rounds)
+            assertFalse(viewModel.uiState.value.canIncrementRounds)
+            assertEquals(120, repository.workoutConfig.first().rounds)
+
+            viewModel.onRoundsDecrement()
+            assertEquals(119, repository.workoutConfig.first { it.rounds == 119 }.rounds)
+        }
+
+    @Test
+    fun `duration edits persist and keep the other fields`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            repository.updateWorkoutSetup(5, 10_000, 180_000, 60_000)
+            val viewModel = HomeViewModel(repository, workoutRepository)
+            viewModel.loaded()
+
+            viewModel.onPrepChanged(0)
+            viewModel.onWorkChanged(47)
+            viewModel.onRestChanged(0)
+
+            val config = repository.workoutConfig.first { it.prepDurationMs == 0L && it.restDurationMs == 0L }
+            assertEquals(5, config.rounds)
+            assertEquals(47_000L, config.workDurationMs)
+        }
+
+    @Test
+    fun `work duration never goes below one second`() =
+        runTest(testDispatcher) {
+            val viewModel = HomeViewModel(createRepository(), workoutRepository)
+            viewModel.loaded()
+
+            viewModel.onWorkChanged(0)
+
+            assertEquals(1, viewModel.uiState.value.workSeconds)
+        }
+
+    @Test
+    fun `music choices write both booleans`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            val viewModel = HomeViewModel(repository, workoutRepository)
+            viewModel.loaded()
+
+            viewModel.onMusicChoiceSelected(MusicChoice.DURING_WORK)
+            var music = repository.musicSettings.first { it.pauseDuringWork }
+            assertFalse(music.pauseDuringRest)
+            assertEquals(MusicChoice.DURING_WORK, viewModel.uiState.value.musicChoice)
+
+            viewModel.onMusicChoiceSelected(MusicChoice.NEVER)
+            music = repository.musicSettings.first { !it.pauseDuringWork }
+            assertFalse(music.pauseDuringRest)
+            assertEquals(MusicChoice.NEVER, viewModel.uiState.value.musicChoice)
+
+            viewModel.onMusicChoiceSelected(MusicChoice.DURING_REST)
+            music = repository.musicSettings.first { it.pauseDuringRest }
+            assertFalse(music.pauseDuringWork)
+        }
+
+    @Test
+    fun `both booleans on shows no option and leaves the data alone`() =
+        runTest(testDispatcher) {
+            val repository = createRepository()
+            repository.updatePauseDuringRest(true)
+            repository.updatePauseDuringWork(true)
+
+            val state = HomeViewModel(repository, workoutRepository).loaded()
+
+            assertNull(state.musicChoice)
+            val music = repository.musicSettings.first()
+            assertTrue(music.pauseDuringRest)
+            assertTrue(music.pauseDuringWork)
         }
 
     @Test
@@ -212,18 +285,5 @@ class HomeViewModelTest {
 
             assertTrue(viewModel.isWorkoutRunning.value)
             workoutRepository.stop()
-        }
-
-    @Test
-    fun `canStart is false when any single field is invalid`() =
-        runTest(testDispatcher) {
-            val repository = createRepository()
-            val viewModel = HomeViewModel(repository, workoutRepository)
-            viewModel.uiState.first { it.restText.isNotEmpty() }
-
-            viewModel.onRestChanged("-1")
-
-            assertTrue(viewModel.uiState.value.restError)
-            assertFalse(viewModel.uiState.value.canStart)
         }
 }

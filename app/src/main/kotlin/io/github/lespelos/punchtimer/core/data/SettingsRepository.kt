@@ -112,6 +112,32 @@ class SettingsRepository
         suspend fun updateRestDuration(durationMs: Long) =
             updatePreference(workoutConfigStore, restDurationKey, durationMs)
 
+        /** Writes the four workout fields in one DataStore transaction (used when applying a preset). */
+        suspend fun updateWorkoutSetup(
+            rounds: Int,
+            prepDurationMs: Long,
+            workDurationMs: Long,
+            restDurationMs: Long,
+        ) {
+            workoutConfigStore.edit {
+                it[roundsKey] = rounds
+                it[prepDurationKey] = prepDurationMs
+                it[workDurationKey] = workDurationMs
+                it[restDurationKey] = restDurationMs
+            }
+        }
+
+        /** Writes both pause booleans in one DataStore transaction (used by Home's music selector). */
+        suspend fun updateMusicPauseMode(
+            pauseDuringRest: Boolean,
+            pauseDuringWork: Boolean,
+        ) {
+            musicSettingsStore.edit {
+                it[pauseDuringRestKey] = pauseDuringRest
+                it[pauseDuringWorkKey] = pauseDuringWork
+            }
+        }
+
         suspend fun updateWarningOffset(offsetMs: Long) =
             updatePreference(workoutConfigStore, warningOffsetKey, offsetMs)
 
