@@ -47,6 +47,11 @@ class WorkoutStateRepository
         private val _events = MutableSharedFlow<TimerEvent>(extraBufferCapacity = EVENTS_BUFFER_CAPACITY)
         val events: SharedFlow<TimerEvent> = _events.asSharedFlow()
 
+        // The config the running workout was started (or restored) with, not whatever is saved in the
+        // settings now: the Timer screen derives each phase's length and the next step from it.
+        private val _activeConfig = MutableStateFlow<WorkoutConfig?>(null)
+        val activeConfig: StateFlow<WorkoutConfig?> = _activeConfig.asStateFlow()
+
         private var engine: TimerEngine? = null
         private var relayJob: Job? = null
 
@@ -58,6 +63,7 @@ class WorkoutStateRepository
             lifecycleMutex.withLock {
                 stopLocked()
                 val newEngine = TimerEngine(config, clock, scope)
+                _activeConfig.value = config
                 attach(newEngine)
                 newEngine.start()
             }
@@ -76,6 +82,7 @@ class WorkoutStateRepository
                     snapshotStore.clear()
                     return@withLock false
                 }
+                _activeConfig.value = snapshot.config
                 attach(newEngine)
                 _state.value = newEngine.state.value
                 true
@@ -143,6 +150,7 @@ class WorkoutStateRepository
             engine?.stop()
             engine = null
             _state.value = WorkoutState.Idle
+            _activeConfig.value = null
             snapshotStore.clear()
         }
     }
