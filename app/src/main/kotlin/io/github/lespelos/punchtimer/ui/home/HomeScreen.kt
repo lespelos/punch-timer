@@ -25,15 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.service.WorkoutService
 import io.github.lespelos.punchtimer.ui.components.DurationPickerSheet
+import io.github.lespelos.punchtimer.ui.theme.BarlowCondensedFamily
 
-private val SCREEN_PADDING = 16.dp
+private val SCREEN_PADDING = 24.dp
 private val SECTION_SPACING = 16.dp
 
 @Suppress("MagicNumber") // Quick-pick sample durations in seconds
@@ -111,7 +114,14 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBar(onSettingsClick: () -> Unit) {
     TopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+        title = {
+            Text(
+                stringResource(R.string.app_name),
+                fontFamily = BarlowCondensedFamily,
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         actions = {
             IconButton(onClick = onSettingsClick) {
                 Icon(

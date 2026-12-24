@@ -4,13 +4,13 @@ import androidx.compose.ui.graphics.Color
 import io.github.lespelos.punchtimer.core.timer.Phase
 
 @Suppress("MagicNumber") // ARGB hex literal for a phase color, not an arbitrary magic number
-val PhaseWork = Color(0xFFD32F2F)
+val PhaseWork = Color(0xFFC4241C)
 
 @Suppress("MagicNumber") // ARGB hex literal for a phase color, not an arbitrary magic number
-val PhaseRest = Color(0xFF2E7D32)
+val PhaseRest = Color(0xFF0F5A41)
 
 @Suppress("MagicNumber") // ARGB hex literal for a phase color, not an arbitrary magic number
-val PhasePrep = Color(0xFFF9A825)
+val PhasePrep = Color(0xFFF2A51E)
 
 val OnPhaseWork = Color.White
 val OnPhaseRest = Color.White
@@ -29,3 +29,16 @@ fun onPhaseColor(phase: Phase): Color =
         Phase.REST -> OnPhaseRest
         Phase.PREP -> OnPhasePrep
     }
+
+// Maquette palette (docs/design/Maquette_PunchTimer.html): warm ink on white, brand red, blush cards.
+@Suppress("MagicNumber") // ARGB hex literal from the design maquette
+val Ink = Color(0xFF1D1413)
+
+@Suppress("MagicNumber") // ARGB hex literal from the design maquette
+val Blush = Color(0xFFF6E9E6)
+
+@Suppress("MagicNumber") // ARGB hex literal from the design maquette
+val WarmOutline = Color(0xFF7A6460)
+
+@Suppress("MagicNumber") // ARGB hex literal from the design maquette
+val WarmDivider = Color(0xFFE6D8D4)

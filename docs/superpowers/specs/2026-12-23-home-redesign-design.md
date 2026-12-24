@@ -11,7 +11,7 @@ Start a workout in seconds without a keyboard: pick a preset or adjust a few lar
 ## Layout (top to bottom)
 
 1. Top bar (`PunchTimer` + Settings icon, unchanged).
-2. Three equal-width preset chips (`FilterChip`): Boxing 12 × 0:10/3:00/1:00, Tabata 8 × 0:10/0:20/0:10, HIIT 10 × 0:10/0:40/0:20.
+2. Three equal-width 48dp pill preset chips (custom, selected = ink fill): Boxing 12 × 0:10/3:00/1:00, Tabata 8 × 0:10/0:20/0:10, HIIT 10 × 0:10/0:40/0:20.
 3. Rounds stepper card: 72dp round `−` / `+`, 84sp bold number with a plural `round(s)` label.
 4. Three duration rows (Prep, Work, Rest), 80dp, tappable across the width: phase colour marker (`phaseColor()`), label, `M:SS` at 42sp, chevron. Tap opens `DurationPickerSheet` (#112).
 5. `Pause music` `SingleChoiceSegmentedButtonRow`: During rest / During work / Never.
@@ -44,7 +44,7 @@ Start a workout in seconds without a keyboard: pick a preset or adjust a few lar
 
 ## Open points for the user (carried over from #112)
 
-Wheel wrap-around (maquette wraps, ours does not) and the maquette's palette/typography (Barlow) are not applied; this screen uses the current Material 3 baseline theme.
+Wheel wrap-around (maquette wraps, ours does not) is not applied. Palette and typography (Barlow / Barlow Condensed) were applied after the first review, app-wide via `PunchTimerTheme`; chips, cards, rows, selector, strip and Start follow the maquette.
 
 ## Out of scope
 

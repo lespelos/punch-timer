@@ -2,6 +2,7 @@ package io.github.lespelos.punchtimer.ui.home
 
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,20 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,14 +46,22 @@ import androidx.compose.ui.unit.sp
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.core.timer.formatDuration
+import io.github.lespelos.punchtimer.ui.theme.BarlowCondensedFamily
 import io.github.lespelos.punchtimer.ui.theme.phaseColor
 
 private const val SECONDS_PER_MINUTE = 60
 private val STEPPER_BUTTON_SIZE = 72.dp
 private val ROW_HEIGHT = 80.dp
-private val START_HEIGHT = 76.dp
-private val STRIP_HEIGHT = 8.dp
-private val CARD_SHAPE = RoundedCornerShape(20.dp)
+private val CARD_SHAPE = RoundedCornerShape(28.dp)
+private val PILL_SHAPE = RoundedCornerShape(24.dp)
+private val MARKER_SHAPE = RoundedCornerShape(8.dp)
+private val MARKER_WIDTH = 16.dp
+private val MARKER_HEIGHT = 32.dp
+private val CHEVRON_SIZE = 20.dp
+private val CONTROL_HEIGHT = 48.dp
+private val CHIP_BORDER = 2.dp
+private val SEGMENT_BORDER = 1.5.dp
+private const val DISABLED_ALPHA = 0.38f
 
 /** Everything the Home screen can ask for; keeps composable signatures short. */
 data class HomeActions(
@@ -80,7 +86,7 @@ fun HomeSetupContent(
         onDecrement = actions.onRoundsDecrement,
         onIncrement = actions.onRoundsIncrement,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         DurationRow(Phase.PREP, uiState.prepSeconds) { actions.onEditDuration(Phase.PREP) }
         DurationRow(Phase.WORK, uiState.workSeconds) { actions.onEditDuration(Phase.WORK) }
         DurationRow(Phase.REST, uiState.restSeconds) { actions.onEditDuration(Phase.REST) }
@@ -105,18 +111,27 @@ private fun PresetChips(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         HOME_PRESETS.forEach { preset ->
-            FilterChip(
-                selected = preset == selected,
-                onClick = { onPreset(preset) },
-                label = {
-                    Text(
-                        presetLabel(preset),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                },
-                modifier = Modifier.weight(1f),
-            )
+            val isSelected = preset == selected
+            val scheme = MaterialTheme.colorScheme
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(CONTROL_HEIGHT)
+                        .clip(PILL_SHAPE)
+                        .background(if (isSelected) scheme.onSurface else scheme.surface)
+                        .border(CHIP_BORDER, if (isSelected) scheme.onSurface else scheme.outline, PILL_SHAPE)
+                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onPreset(preset) }),
+            ) {
+                Text(
+                    presetLabel(preset),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSelected) scheme.surface else scheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -137,13 +152,14 @@ private fun RoundsStepper(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            FilledTonalIconButton(
+            FilledIconButton(
                 onClick = onDecrement,
                 enabled = canDecrement,
+                colors = stepperColors(),
                 modifier = Modifier.size(STEPPER_BUTTON_SIZE),
             ) {
                 // `Remove` lives in material-icons-extended (not a dependency); a minus sign is enough.
@@ -163,15 +179,23 @@ private fun RoundsStepper(
                             liveRegion = LiveRegionMode.Polite
                         },
             ) {
-                Text(rounds.toString(), fontSize = 84.sp, fontWeight = FontWeight.Bold, lineHeight = 88.sp)
+                Text(
+                    rounds.toString(),
+                    fontFamily = BarlowCondensedFamily,
+                    fontSize = 84.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 88.sp,
+                )
                 Text(
                     pluralStringResource(R.plurals.home_rounds_unit, rounds),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
-            FilledTonalIconButton(
+            FilledIconButton(
                 onClick = onIncrement,
                 enabled = canIncrement,
+                colors = stepperColors(),
                 modifier = Modifier.size(STEPPER_BUTTON_SIZE),
             ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_rounds_increase))
@@ -202,6 +226,15 @@ private fun spokenDuration(
 }
 
 @Composable
+private fun stepperColors() =
+    IconButtonDefaults.filledIconButtonColors(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = DISABLED_ALPHA),
+        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA),
+    )
+
+@Composable
 private fun DurationRow(
     phase: Phase,
     seconds: Int,
@@ -210,14 +243,10 @@ private fun DurationRow(
     val label = stringResource(phaseLabelRes(phase))
     val description =
         stringResource(R.string.home_row_description, label, spokenDuration(LocalContext.current.resources, seconds))
-    Surface(
-        shape = CARD_SHAPE,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(ROW_HEIGHT)
-                .clip(CARD_SHAPE)
                 .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) {
                     contentDescription = description
@@ -225,23 +254,35 @@ private fun DurationRow(
                 },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().height(ROW_HEIGHT),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(width = 6.dp, height = 40.dp)
-                    .clip(CircleShape)
+                    .size(width = MARKER_WIDTH, height = MARKER_HEIGHT)
+                    .clip(MARKER_SHAPE)
                     .background(phaseColor(phase)),
             )
             Text(
                 label,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 12.dp).weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 14.dp).weight(1f),
             )
-            Text(formatDuration(seconds), fontSize = 42.sp, fontWeight = FontWeight.Bold)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            Text(
+                formatDuration(seconds),
+                fontFamily = BarlowCondensedFamily,
+                fontSize = 42.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(start = 4.dp).size(CHEVRON_SIZE),
+            )
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -250,14 +291,31 @@ private fun MusicSelector(
     selected: MusicChoice?,
     onSelect: (MusicChoice) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.home_music_label), style = MaterialTheme.typography.titleMedium)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            MusicChoice.entries.forEachIndexed { index, choice ->
-                SegmentedButton(
-                    selected = choice == selected,
-                    onClick = { onSelect(choice) },
-                    shape = SegmentedButtonDefaults.itemShape(index, MusicChoice.entries.size),
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(R.string.home_music_label),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(PILL_SHAPE)
+                    .border(SEGMENT_BORDER, scheme.outline, PILL_SHAPE)
+                    .selectableGroup(),
+        ) {
+            MusicChoice.entries.forEach { choice ->
+                val isSelected = choice == selected
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(CONTROL_HEIGHT)
+                            .background(if (isSelected) scheme.onSurface else scheme.surface)
+                            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(choice) }),
                 ) {
                     Text(
                         stringResource(
@@ -267,64 +325,13 @@ private fun MusicSelector(
                                 MusicChoice.NEVER -> R.string.home_music_never
                             },
                         ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) scheme.surface else scheme.onSurface,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun HomeBottomBar(
-    uiState: HomeUiState,
-    onStart: () -> Unit,
-) {
-    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SequenceStrip(uiState.stripBlocks)
-            Text(
-                stringResource(R.string.home_total, formatDuration(uiState.totalSeconds)),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Button(
-                onClick = onStart,
-                enabled = uiState.canStart,
-                modifier = Modifier.fillMaxWidth().height(START_HEIGHT),
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(32.dp))
-                Text(
-                    stringResource(R.string.home_action_start),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** Decorative: work/rest blocks proportional to their durations, hidden from TalkBack. */
-@Composable
-private fun SequenceStrip(blocks: List<StripBlock>) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(STRIP_HEIGHT)
-                .clip(CircleShape)
-                .clearAndSetSemantics { },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        blocks.forEach { block ->
-            Box(
-                Modifier
-                    .weight(block.seconds.toFloat())
-                    .height(STRIP_HEIGHT)
-                    .background(phaseColor(block.phase)),
-            )
         }
     }
 }
