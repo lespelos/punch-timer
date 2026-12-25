@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.data.AppTheme
+import io.github.lespelos.punchtimer.ui.theme.selectedSegmentColors
 
 @Composable
 fun AppSettingsScreen(
@@ -148,6 +149,7 @@ private fun AppSettingsBody(
             options.forEachIndexed { index, (theme, label) ->
                 SegmentedButton(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    colors = selectedSegmentColors(),
                     selected = uiState.theme == theme,
                     onClick = { onThemeChanged(theme) },
                 ) {
@@ -166,6 +168,7 @@ private fun AppSettingsBody(
             options.forEachIndexed { index, (tag, label) ->
                 SegmentedButton(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    colors = selectedSegmentColors(),
                     selected = languageTag == tag,
                     onClick = {
                         languageTag = tag

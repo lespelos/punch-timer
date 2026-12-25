@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lespelos.punchtimer.R
+import io.github.lespelos.punchtimer.ui.theme.mainButtonColors
 
 @Composable
 fun OnboardingUspPage(
@@ -38,7 +39,7 @@ fun OnboardingUspPage(
                 Text(stringResource(R.string.onboarding_usp_title), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.onboarding_usp_body), style = MaterialTheme.typography.bodyLarge)
             }
-            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onNext, colors = mainButtonColors(), modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.onboarding_action_next))
             }
         }

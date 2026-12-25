@@ -47,7 +47,7 @@ import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.core.timer.formatDuration
 import io.github.lespelos.punchtimer.ui.theme.BarlowCondensedFamily
-import io.github.lespelos.punchtimer.ui.theme.phaseColor
+import io.github.lespelos.punchtimer.ui.theme.markerColor
 
 private const val SECONDS_PER_MINUTE = 60
 private val STEPPER_BUTTON_SIZE = 72.dp
@@ -261,7 +261,7 @@ private fun DurationRow(
                 Modifier
                     .size(width = MARKER_WIDTH, height = MARKER_HEIGHT)
                     .clip(MARKER_SHAPE)
-                    .background(phaseColor(phase)),
+                    .background(markerColor(phase)),
             )
             Text(
                 label,

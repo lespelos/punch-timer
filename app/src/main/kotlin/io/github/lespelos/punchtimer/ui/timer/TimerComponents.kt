@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,8 +51,7 @@ import io.github.lespelos.punchtimer.R
 import io.github.lespelos.punchtimer.core.timer.Phase
 import io.github.lespelos.punchtimer.core.timer.formatDuration
 import io.github.lespelos.punchtimer.ui.theme.BarlowCondensedFamily
-import io.github.lespelos.punchtimer.ui.theme.DangerRed
-import io.github.lespelos.punchtimer.ui.theme.Ink
+import io.github.lespelos.punchtimer.ui.theme.selectedButtonColors
 
 /** Design size of the ring (the maquette's 364dp); everything inside it scales from this. */
 internal val RING_DESIGN_SIZE = 364.dp
@@ -323,7 +322,11 @@ internal fun StopConfirmationDialog(
     onKeepGoing: () -> Unit,
 ) {
     Dialog(onDismissRequest = onKeepGoing) {
-        Surface(shape = RoundedCornerShape(32.dp), color = Color.White, contentColor = Ink) {
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
             Column(
                 modifier =
                     Modifier
@@ -344,7 +347,7 @@ internal fun StopConfirmationDialog(
                 Button(
                     onClick = onKeepGoing,
                     shape = RoundedCornerShape(32.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                    colors = selectedButtonColors(),
                     modifier = Modifier.fillMaxWidth().height(64.dp),
                 ) {
                     Text(
@@ -355,7 +358,6 @@ internal fun StopConfirmationDialog(
                 }
                 TextButton(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.textButtonColors(contentColor = DangerRed),
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
                     Text(
