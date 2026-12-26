@@ -58,6 +58,7 @@ class WorkoutService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val throttle = NotificationThrottle()
+    private val dismissal = NotificationDismissal()
     private lateinit var wakeLock: WorkoutWakeLock
     private var isForeground = false
 
@@ -84,7 +85,15 @@ class WorkoutService : Service() {
             return START_STICKY
         }
         when (intent.action) {
-            ACTION_START -> if (repository.state.value !is WorkoutState.Running) handleStart()
+            ACTION_START ->
+                if (repository.state.value !is WorkoutState.Running) {
+                    dismissal.reset()
+                    handleStart()
+                }
+            ACTION_NOTIFICATION_DISMISSED ->
+                // The workout, sounds and foreground service go on; only notify() stops. A stray
+                // delete intent with no workout running must not leave a service lingering.
+                if (repository.state.value is WorkoutState.Running) dismissal.dismiss() else stopSelf()
             ACTION_PAUSE -> serviceScope.launch { repository.pause() }
             ACTION_RESUME -> serviceScope.launch { repository.resume() }
             ACTION_STOP -> serviceScope.launch { repository.stop() }
@@ -120,7 +129,10 @@ class WorkoutService : Service() {
         when (state) {
             is WorkoutState.Running -> {
                 val content = throttle.accept(state.toNotificationContent(repository.activeConfig.value)) ?: return
-                val notification = buildWorkoutNotification(this, content)
+                // Wall-clock end of the phase for the chip; kept out of NotificationContent so the
+                // throttle does not let every tick through. The timer itself runs on elapsedRealtime.
+                val endOfPhase = System.currentTimeMillis() + state.remainingMs
+                val notification = buildWorkoutNotification(this, content, endOfPhase)
                 if (!isForeground) {
                     try {
                         startForeground(WORKOUT_NOTIFICATION_ID, notification)
@@ -133,7 +145,7 @@ class WorkoutService : Service() {
                         return
                     }
                     isForeground = true
-                } else {
+                } else if (!dismissal.isDismissed) {
                     NotificationManagerCompat.from(this).notify(WORKOUT_NOTIFICATION_ID, notification)
                 }
             }
@@ -146,6 +158,7 @@ class WorkoutService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
+        dismissal.reset()
         throttle.reset() // so a subsequent start's first content is never suppressed as "unchanged"
         if (isForeground) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -159,6 +172,7 @@ class WorkoutService : Service() {
         const val ACTION_PAUSE = "io.github.lespelos.punchtimer.action.PAUSE"
         const val ACTION_RESUME = "io.github.lespelos.punchtimer.action.RESUME"
         const val ACTION_STOP = "io.github.lespelos.punchtimer.action.STOP"
+        const val ACTION_NOTIFICATION_DISMISSED = "io.github.lespelos.punchtimer.action.NOTIFICATION_DISMISSED"
         const val ACTION_RESTORE = "io.github.lespelos.punchtimer.action.RESTORE"
         private const val TAG = "WorkoutService"
     }

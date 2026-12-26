@@ -9,7 +9,9 @@ import io.github.lespelos.punchtimer.ui.theme.PhaseRest
 import io.github.lespelos.punchtimer.ui.theme.PhaseWork
 import io.github.lespelos.punchtimer.ui.timer.NextStep
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkoutNotificationTest {
@@ -247,5 +249,60 @@ class WorkoutNotificationTest {
         assertEquals(PhaseWork, accent(Phase.WORK))
         assertEquals(PhaseRest, accent(Phase.REST))
         assertEquals(PhasePaused, accent(Phase.WORK, paused = true))
+    }
+
+    // --- Live Update (Android 16+): segment colour, chip, throttle, dismissal ---
+
+    private fun content(
+        phase: Phase = Phase.WORK,
+        paused: Boolean = false,
+        phaseSeconds: Int = 180,
+    ) = NotificationContent(phase, 1, 12, 100, paused, phaseSeconds)
+
+    @Test
+    fun `segment colour follows the phase`() {
+        assertEquals(PhasePrep, content(Phase.PREP).progressSegmentColor())
+        assertEquals(PhaseWork, content(Phase.WORK).progressSegmentColor())
+        assertEquals(PhaseRest, content(Phase.REST).progressSegmentColor())
+    }
+
+    @Test
+    fun `no segment colour while paused`() {
+        assertNull(content(paused = true).progressSegmentColor())
+    }
+
+    @Test
+    fun `no progress style with an unknown config`() {
+        assertFalse(content(phaseSeconds = 0).hasProgress())
+        assertTrue(content(phaseSeconds = 180).hasProgress())
+    }
+
+    @Test
+    fun `chip counts down while running and says Paused while paused`() {
+        assertEquals(NotificationChip.COUNTDOWN, content().chip())
+        assertEquals(NotificationChip.PAUSED, content(paused = true).chip())
+    }
+
+    @Test
+    fun `sub-second changes of the remaining time do not pass the throttle`() {
+        fun contentFor(remainingMs: Long) =
+            WorkoutState.Running(Phase.WORK, 3, 12, remainingMs, false).toNotificationContent(config)
+        val throttle = NotificationThrottle()
+
+        assertEquals(contentFor(45_000), throttle.accept(contentFor(45_000)))
+        assertNull(throttle.accept(contentFor(44_400)))
+        assertEquals(contentFor(44_000), throttle.accept(contentFor(44_000)))
+    }
+
+    @Test
+    fun `dismissal is off at first, set by dismiss and cleared by reset`() {
+        val dismissal = NotificationDismissal()
+        assertFalse(dismissal.isDismissed)
+
+        dismissal.dismiss()
+        assertTrue(dismissal.isDismissed)
+
+        dismissal.reset()
+        assertFalse(dismissal.isDismissed)
     }
 }

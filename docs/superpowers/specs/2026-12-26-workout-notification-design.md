@@ -29,10 +29,19 @@ Standard `NotificationCompat` template only (no `RemoteViews`): title, text, pro
 - Tap: `PendingIntent.getActivity` for `MainActivity` with `NEW_TASK | SINGLE_TOP`, `FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT`. It is a single-activity app, so an existing instance is reused (no second activity), and Home already forwards to the Timer while a workout runs. A closed app starts normally and `MainActivity` restores the workout.
 - `setVisibility(PUBLIC)` on the notification and `lockscreenVisibility = PUBLIC` on the channel (nothing private is shown). Silent channel (`IMPORTANCE_LOW`), `setOnlyAlertOnce(true)` unchanged. Actions unchanged: Pause/Resume and Stop (no confirmation).
 
+### Coloured bar and Live Update (Android 16+, maintainer decision 2026-12-26)
+
+Added to this PR after review; the design above stays the version shown on Android 15 and earlier.
+
+- **Bar:** on API 36+ `NotificationCompat.ProgressStyle` with one `Segment(phaseSeconds)` coloured by `progressSegmentColor()` (phase colour, `null` while paused because `PhasePaused` is near-black on a dark notification) and `setProgress(secondsLeft)`; `setStyledByProgress` stays default so the bar empties like the ring. Below API 36 the existing `setProgress` is kept. No style when `phaseSeconds` is 0.
+- **Promotion:** `POST_PROMOTED_NOTIFICATIONS` (normal permission) and `setRequestPromotedOngoing(true)` on every notification, including the first `startForeground` one. Existing requirements untouched: ongoing, title, channel above MIN, no `RemoteViews`, no `setColorized`, not a summary. The app never depends on the promotion.
+- **Chip:** running = `setWhen(endOfPhase)` + `setShowWhen` + `setUsesChronometer` + `setChronometerCountDown`; paused = no chronometer, `setShowWhen(false)`, `setShortCriticalText("Paused")` (`strings.xml`). Chosen by the pure `NotificationContent.chip()`. `endOfPhase = System.currentTimeMillis() + remainingMs` is computed by the service when it builds the notification and passed to the builder separately: it is **not** in `NotificationContent`, because it jitters by milliseconds and would defeat `NotificationThrottle` (one update per second). The timer stays on `elapsedRealtime`.
+- **Dismissal:** `setDeleteIntent` sends `ACTION_NOTIFICATION_DISMISSED` to `WorkoutService`, which sets `NotificationDismissal` and stops calling `notify` (workout, sounds and foreground service keep running). Reset when the workout ends (`stopForegroundAndSelf`) and on `ACTION_START`. A delete intent with no workout running just stops the service. A process restart loses the flag (the notification reappears once), which is acceptable.
+
 ### Out of scope
 
-Live Updates, French translation.
+French translation.
 
 ### Verification
 
-JVM tests for texts, progress inputs and colours. Tap behaviour (background, foreground, recents-closed), back stack, lock screen in light/dark, silence and the progress colour have no JVM seam: pending device verification.
+JVM tests for texts, progress inputs, colours, segment colour per phase (none when paused), no progress with unknown config, chip choice, throttle ignoring sub-second changes, and the dismissal flag. Builder calls (ProgressStyle, chip, promotion, delete intent wiring) have no JVM seam: pending device verification on the Pixel 10 Pro, plus an Android 15 or earlier emulator check. Tap behaviour (background, foreground, recents-closed), back stack, lock screen in light/dark, silence and the progress colour have no JVM seam: pending device verification.

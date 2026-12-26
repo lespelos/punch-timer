@@ -17,5 +17,6 @@
 - [x] **2. Logic (GREEN)** — `NotificationContent` fields, `toNotificationContent(config)`, `NotificationStrings`, `toText`, `accentColor`.
 - [x] **3. Notification** — progress, colour, content intent, public visibility, strings, service passes `activeConfig`.
 - [x] **4. Docs** — spec, this plan, `MASTER_PLAN.md`.
+- [x] **4b. Live Update scope addition (review)** — tests (segment colour, chip, throttle, dismissal flag) then `ProgressStyle`, promotion, chip, delete intent, `ACTION_NOTIFICATION_DISMISSED`, manifest permission, `chip_paused` string.
 - [ ] **5. Build** — `ktlintCheck detekt testDebugUnitTest assembleDebug` on the build machine.
 - [ ] **6. Device verification (user, PR debug build)** — see PR checklist.

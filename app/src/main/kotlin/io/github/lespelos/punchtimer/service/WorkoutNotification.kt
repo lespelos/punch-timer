@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
@@ -165,6 +166,7 @@ fun ensureWorkoutNotificationChannel(context: Context) {
 fun buildWorkoutNotification(
     context: Context,
     content: NotificationContent,
+    endOfPhaseMillis: Long,
 ): Notification {
     val pauseResumeAction =
         if (content.isPaused) {
@@ -199,13 +201,50 @@ fun buildWorkoutNotification(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setDeleteIntent(servicePendingIntent(context, WorkoutService.ACTION_NOTIFICATION_DISMISSED))
+            .setRequestPromotedOngoing(true)
             .addAction(pauseResumeAction)
             .addAction(stopAction)
     // The bar shows the time left, like the ring on the timer screen.
-    if (content.phaseSeconds > 0) {
-        builder.setProgress(content.phaseSeconds, content.seconds.coerceIn(0, content.phaseSeconds), false)
+    if (content.hasProgress()) {
+        val left = content.seconds.coerceIn(0, content.phaseSeconds)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            // API 36+: one coloured segment, so the bar colour does not depend on how setColor is applied.
+            val segment = NotificationCompat.ProgressStyle.Segment(content.phaseSeconds)
+            content.progressSegmentColor()?.let { segment.setColor(it.toArgb()) }
+            builder.setStyle(
+                NotificationCompat
+                    .ProgressStyle()
+                    .setProgressSegments(listOf(segment))
+                    .setProgress(left),
+            )
+        } else {
+            builder.setProgress(content.phaseSeconds, left, false)
+        }
     }
+    applyChip(context, builder, content, endOfPhaseMillis)
     return builder.build()
+}
+
+/** Status-bar chip of a Live Update. Ignored by systems that do not promote the notification. */
+private fun applyChip(
+    context: Context,
+    builder: NotificationCompat.Builder,
+    content: NotificationContent,
+    endOfPhaseMillis: Long,
+) {
+    when (content.chip()) {
+        NotificationChip.COUNTDOWN ->
+            builder
+                .setWhen(endOfPhaseMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        NotificationChip.PAUSED ->
+            builder
+                .setShowWhen(false)
+                .setShortCriticalText(context.getString(R.string.workout_notification_chip_paused))
+    }
 }
 
 private class AndroidNotificationStrings(
