@@ -13,14 +13,18 @@ enum class NotificationChip {
 
 fun NotificationContent.chip() = if (isPaused) NotificationChip.PAUSED else NotificationChip.COUNTDOWN
 
-private const val MS_PER_SECOND = 1_000L
+private const val ROUND_UP_TO_SECOND_MS = 999L
 
 /**
- * Wall-clock end of the phase for the chip chronometer. Built from the whole seconds the title
- * shows (rounded up), not from the exact remaining time: the chronometer truncates, so the exact
- * value would read one second less than the title.
+ * Wall-clock end of the phase for the system countdown (notification header and status-bar chip).
+ * The title rounds the remaining time up to whole seconds, while the system rounds it down. Adding
+ * 999 ms to the exact end turns the system's rounding down into the title's rounding up, whatever
+ * the time the system takes to display the notification.
  */
-fun NotificationContent.chipEndOfPhaseMillis(nowMillis: Long): Long = nowMillis + seconds * MS_PER_SECOND
+fun chipEndOfPhaseMillis(
+    nowMillis: Long,
+    remainingMs: Long,
+): Long = nowMillis + remainingMs + ROUND_UP_TO_SECOND_MS
 
 /**
  * Colour of the single progress segment on Android 16+, or null to leave the segment uncoloured:

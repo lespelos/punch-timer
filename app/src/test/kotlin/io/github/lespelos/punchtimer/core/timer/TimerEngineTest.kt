@@ -667,4 +667,44 @@ class TimerEngineTest {
             assertEquals(Phase.REST, state.phase)
             assertEquals(1, state.round)
         }
+
+    @Test
+    fun `ticks land on whole seconds even when resumed in the middle of one`() =
+        runTest {
+            val engine =
+                TimerEngine(
+                    config =
+                        WorkoutConfig(
+                            rounds = 1,
+                            prepDurationMs = 0,
+                            workDurationMs = 5_000,
+                            restDurationMs = 0,
+                            warningOffsetMs = 0,
+                        ),
+                    clock = TestClock(this),
+                    scope = this,
+                    tickIntervalMs = 300,
+                )
+
+            engine.start()
+            runCurrent()
+            assertEquals(5_000L, runningState(engine.state.value).remainingMs)
+
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(4_000L, runningState(engine.state.value).remainingMs)
+
+            advanceTimeBy(300)
+            runCurrent()
+            engine.pause()
+            engine.resume()
+            runCurrent()
+            assertEquals(3_700L, runningState(engine.state.value).remainingMs)
+
+            advanceTimeBy(700)
+            runCurrent()
+            assertEquals(3_000L, runningState(engine.state.value).remainingMs)
+
+            engine.stop()
+        }
 }

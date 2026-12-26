@@ -295,13 +295,26 @@ class WorkoutNotificationTest {
     }
 
     @Test
-    fun `chip end of phase is the shown whole seconds from now so title and chip agree`() {
-        // 23.4 s left shows "0:24" in the title (rounded up); the chip must read 0:24 too, not 0:23.
-        val content = WorkoutState.Running(Phase.WORK, 3, 12, 23_400, false).toNotificationContent(config)!!
+    fun `system countdown shows the same second as the title whatever the display latency`() {
+        val now = 1_000_000L
+        for (remainingMs in 1_000L..61_000L step 7) {
+            val end = chipEndOfPhaseMillis(now, remainingMs)
+            for (latencyMs in listOf(1L, 50L, 120L, 400L)) {
+                val leftMs = remainingMs - latencyMs
+                // At the exact millisecond a second changes, either value is right.
+                if (leftMs % 1_000 == 0L) continue
+                val title =
+                    WorkoutState.Running(Phase.WORK, 3, 12, leftMs, false).toNotificationContent(config)!!.seconds
+                val systemLeftMs = end - (now + latencyMs)
 
-        assertEquals(24, content.seconds)
-        assertEquals(1_000_000L + 24_000L, content.chipEndOfPhaseMillis(nowMillis = 1_000_000L))
+                assertEquals("header, $leftMs ms left", title, androidChronometerSeconds(systemLeftMs))
+                assertEquals("chip, $leftMs ms left", title, (systemLeftMs / 1_000).toInt())
+            }
+        }
     }
+
+    /** Rounding of a counting-down android.widget.Chronometer (Chronometer.updateText in AOSP). */
+    private fun androidChronometerSeconds(leftMs: Long): Int = Math.round((leftMs - 499) / 1000f)
 
     @Test
     fun `dismissal is off at first, set by dismiss and cleared by reset`() {
