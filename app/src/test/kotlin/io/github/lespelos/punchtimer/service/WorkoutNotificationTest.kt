@@ -1,7 +1,13 @@
 package io.github.lespelos.punchtimer.service
 
 import io.github.lespelos.punchtimer.core.timer.Phase
+import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
+import io.github.lespelos.punchtimer.ui.theme.PhasePaused
+import io.github.lespelos.punchtimer.ui.theme.PhasePrep
+import io.github.lespelos.punchtimer.ui.theme.PhaseRest
+import io.github.lespelos.punchtimer.ui.theme.PhaseWork
+import io.github.lespelos.punchtimer.ui.timer.NextStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,7 +26,7 @@ class WorkoutNotificationTest {
 
         assertEquals(
             NotificationContent(phase = Phase.WORK, round = 3, totalRounds = 12, seconds = 45, isPaused = false),
-            state.toNotificationContent(),
+            state.toNotificationContent(null),
         )
     }
 
@@ -91,5 +97,155 @@ class WorkoutNotificationTest {
         throttle.reset()
 
         assertEquals(content, throttle.accept(content))
+    }
+
+    // --- text for each state (English copy from issue #124) ---
+
+    private val strings =
+        object : NotificationStrings {
+            override fun phaseLabel(phase: Phase) =
+                when (phase) {
+                    Phase.PREP -> "Get ready"
+                    Phase.WORK -> "Work"
+                    Phase.REST -> "Rest"
+                }
+
+            override fun runningTitle(
+                time: String,
+                phaseLabel: String,
+            ) = "$time · $phaseLabel"
+
+            override fun pausedTitle(time: String) = "Paused at $time"
+
+            override fun prepText(workTime: String) = "Next: work $workTime"
+
+            override fun roundNextWork(
+                round: Int,
+                total: Int,
+                workTime: String,
+            ) = "Round $round of $total, next: work $workTime"
+
+            override fun roundNextRest(
+                round: Int,
+                total: Int,
+                restTime: String,
+            ) = "Round $round of $total, next: rest $restTime"
+
+            override fun roundLast(
+                round: Int,
+                total: Int,
+            ) = "Round $round of $total, last round"
+
+            override fun round(
+                round: Int,
+                total: Int,
+            ) = "Round $round of $total"
+
+            override fun pausedText(
+                phaseLabel: String,
+                round: Int,
+                total: Int,
+            ) = "$phaseLabel, round $round of $total"
+        }
+
+    private val config =
+        WorkoutConfig(rounds = 12, prepDurationMs = 10_000, workDurationMs = 180_000, restDurationMs = 60_000)
+
+    private fun textFor(
+        phase: Phase,
+        round: Int,
+        remainingMs: Long,
+        isPaused: Boolean = false,
+        config: WorkoutConfig? = this.config,
+    ): NotificationText =
+        WorkoutState
+            .Running(phase, round, config?.rounds ?: 12, remainingMs, isPaused)
+            .toNotificationContent(config)!!
+            .toText(strings)
+
+    @Test
+    fun `prep shows the countdown and the next work`() {
+        assertEquals(NotificationText("0:07 · Get ready", "Next: work 3:00"), textFor(Phase.PREP, 1, 7_000))
+    }
+
+    @Test
+    fun `work shows the round and the next rest`() {
+        assertEquals(
+            NotificationText("2:17 · Work", "Round 3 of 12, next: rest 1:00"),
+            textFor(Phase.WORK, 3, 137_000),
+        )
+    }
+
+    @Test
+    fun `last round says so instead of announcing a rest`() {
+        assertEquals(
+            NotificationText("2:17 · Work", "Round 12 of 12, last round"),
+            textFor(Phase.WORK, 12, 137_000),
+        )
+    }
+
+    @Test
+    fun `rest shows the round and the next work`() {
+        assertEquals(
+            NotificationText("0:42 · Rest", "Round 3 of 12, next: work 3:00"),
+            textFor(Phase.REST, 3, 42_000),
+        )
+    }
+
+    @Test
+    fun `zero rest announces the next work after a work phase`() {
+        val noRest = config.copy(restDurationMs = 0)
+
+        assertEquals(
+            NotificationText("2:17 · Work", "Round 3 of 12, next: work 3:00"),
+            textFor(Phase.WORK, 3, 137_000, config = noRest),
+        )
+    }
+
+    @Test
+    fun `paused shows where it stopped`() {
+        assertEquals(
+            NotificationText("Paused at 2:17", "Work, round 3 of 12"),
+            textFor(Phase.WORK, 3, 137_000, isPaused = true),
+        )
+    }
+
+    @Test
+    fun `unknown config falls back to the round only`() {
+        assertEquals(
+            NotificationText("2:17 · Work", "Round 3 of 12"),
+            textFor(Phase.WORK, 3, 137_000, config = null),
+        )
+    }
+
+    // --- progress and colour ---
+
+    @Test
+    fun `content carries the phase duration and the next step`() {
+        val content = WorkoutState.Running(Phase.WORK, 3, 12, 137_000, false).toNotificationContent(config)!!
+
+        assertEquals(180, content.phaseSeconds)
+        assertEquals(NextStep.Rest(60), content.next)
+    }
+
+    @Test
+    fun `content has no progress when the config is unknown`() {
+        val content = WorkoutState.Running(Phase.WORK, 3, 12, 137_000, false).toNotificationContent(null)!!
+
+        assertEquals(0, content.phaseSeconds)
+        assertNull(content.next)
+    }
+
+    @Test
+    fun `accent colour follows the phase and is neutral when paused`() {
+        fun accent(
+            phase: Phase,
+            paused: Boolean = false,
+        ) = NotificationContent(phase, 1, 1, 10, paused).accentColor()
+
+        assertEquals(PhasePrep, accent(Phase.PREP))
+        assertEquals(PhaseWork, accent(Phase.WORK))
+        assertEquals(PhaseRest, accent(Phase.REST))
+        assertEquals(PhasePaused, accent(Phase.WORK, paused = true))
     }
 }

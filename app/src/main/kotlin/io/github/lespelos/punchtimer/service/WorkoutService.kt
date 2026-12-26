@@ -119,7 +119,7 @@ class WorkoutService : Service() {
         wakeLock.setWorkoutActive(state is WorkoutState.Running && !state.isPaused)
         when (state) {
             is WorkoutState.Running -> {
-                val content = throttle.accept(state.toNotificationContent()) ?: return
+                val content = throttle.accept(state.toNotificationContent(repository.activeConfig.value)) ?: return
                 val notification = buildWorkoutNotification(this, content)
                 if (!isForeground) {
                     try {
