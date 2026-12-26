@@ -13,26 +13,36 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Backs the single settings page. Every change is saved at once. "Pause music" is deliberately absent: it lives on
+ * Home, and nothing here writes `pauseDuringRest` / `pauseDuringWork`.
+ */
 @HiltViewModel
-class AppSettingsViewModel
+@Suppress("TooManyFunctions") // one small handler per setting, following the established pattern
+class SettingsViewModel
     @Inject
     constructor(
         private val settingsRepository: SettingsRepository,
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(AppSettingsUiState())
-        val uiState: StateFlow<AppSettingsUiState> = _uiState.asStateFlow()
+        private val _uiState = MutableStateFlow(SettingsUiState())
+        val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
         init {
             viewModelScope.launch {
                 val app = settingsRepository.appSettings.first()
+                val music = settingsRepository.musicSettings.first()
+                val config = settingsRepository.workoutConfig.first()
                 val hasRequestedNotificationPermission = settingsRepository.hasRequestedNotificationPermission.first()
                 _uiState.update {
                     it.copy(
-                        theme = app.theme,
+                        cueSoundsEnabled = music.cueSoundsEnabled,
+                        duckingEnabled = music.duckingEnabled,
+                        ttsEnabled = app.ttsEnabled,
+                        warningOffsetMs = config.warningOffsetMs,
                         hapticsEnabled = app.hapticsEnabled,
                         keepScreenOnEnabled = app.keepScreenOnEnabled,
                         pauseOnCallEnabled = app.pauseOnCallEnabled,
-                        ttsEnabled = app.ttsEnabled,
+                        theme = app.theme,
                         hasRequestedNotificationPermission = hasRequestedNotificationPermission,
                         isLoaded = true,
                     )
@@ -40,9 +50,24 @@ class AppSettingsViewModel
             }
         }
 
-        fun onThemeChanged(theme: AppTheme) {
-            _uiState.update { it.copy(theme = theme) }
-            viewModelScope.launch { settingsRepository.updateTheme(theme) }
+        fun onCueSoundsChanged(enabled: Boolean) {
+            _uiState.update { it.copy(cueSoundsEnabled = enabled) }
+            viewModelScope.launch { settingsRepository.updateCueSoundsEnabled(enabled) }
+        }
+
+        fun onDuckingChanged(enabled: Boolean) {
+            _uiState.update { it.copy(duckingEnabled = enabled) }
+            viewModelScope.launch { settingsRepository.updateDuckingEnabled(enabled) }
+        }
+
+        fun onTtsChanged(enabled: Boolean) {
+            _uiState.update { it.copy(ttsEnabled = enabled) }
+            viewModelScope.launch { settingsRepository.updateTtsEnabled(enabled) }
+        }
+
+        fun onWarningOffsetChanged(offsetMs: Long) {
+            _uiState.update { it.copy(warningOffsetMs = offsetMs) }
+            viewModelScope.launch { settingsRepository.updateWarningOffset(offsetMs) }
         }
 
         fun onHapticsChanged(enabled: Boolean) {
@@ -60,9 +85,9 @@ class AppSettingsViewModel
             viewModelScope.launch { settingsRepository.updatePauseOnCallEnabled(enabled) }
         }
 
-        fun onTtsChanged(enabled: Boolean) {
-            _uiState.update { it.copy(ttsEnabled = enabled) }
-            viewModelScope.launch { settingsRepository.updateTtsEnabled(enabled) }
+        fun onThemeChanged(theme: AppTheme) {
+            _uiState.update { it.copy(theme = theme) }
+            viewModelScope.launch { settingsRepository.updateTheme(theme) }
         }
 
         fun onNotificationPermissionRequested() {
