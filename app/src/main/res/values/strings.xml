@@ -2,10 +2,18 @@
 <resources>
   <string name="app_name">PunchTimer</string>
   <string name="workout_notification_channel_name">Workout timer</string>
-  <string name="workout_notification_title">%1$s · Round %2$d/%3$d</string>
+  <string name="workout_notification_title_running">%1$s · %2$s</string>
+  <string name="workout_notification_title_paused">Paused at %1$s</string>
+  <string name="workout_notification_text_prep">Next: work %1$s</string>
+  <string name="workout_notification_text_next_work">Round %1$d of %2$d, next: work %3$s</string>
+  <string name="workout_notification_text_next_rest">Round %1$d of %2$d, next: rest %3$s</string>
+  <string name="workout_notification_text_last_round">Round %1$d of %2$d, last round</string>
+  <string name="workout_notification_text_round">Round %1$d of %2$d</string>
+  <string name="workout_notification_text_paused">%1$s, round %2$d of %3$d</string>
   <string name="workout_notification_pause">Pause</string>
   <string name="workout_notification_resume">Resume</string>
   <string name="workout_notification_stop">Stop</string>
+  <string name="workout_notification_chip_paused">Paused</string>
   <string name="home_action_start">Start</string>
   <string name="home_action_settings">Settings</string>
   <string name="home_preset_boxing">Boxing</string>

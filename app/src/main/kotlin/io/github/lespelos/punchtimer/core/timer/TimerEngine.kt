@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private const val DEFAULT_TICK_INTERVAL_MS = 200L
+private const val MS_PER_SECOND = 1_000L
 private const val EVENTS_BUFFER_CAPACITY = 8
 
 /** A paused snapshot older than this is treated as abandoned (or as predating a reboot) on restore. */
@@ -191,6 +192,7 @@ class TimerEngine(
             scope.launch {
                 while (true) {
                     var finished = false
+                    var nextTickMs = tickIntervalMs
                     mutex.withLock {
                         val spec = phaseSequence[phaseIndex]
                         val elapsed = clock.elapsedRealtimeMs() - phaseAnchorMs
@@ -208,10 +210,15 @@ class TimerEngine(
                             warningFiredThisPhase = true
                             _events.tryEmit(TimerEvent.WarningReached)
                         }
+                        nextTickMs = minOf(tickIntervalMs, msToNextWholeSecond(remaining))
                     }
                     if (finished) return@launch
-                    delay(tickIntervalMs)
+                    delay(nextTickMs)
                 }
             }
     }
 }
+
+/** Time until [remainingMs] reaches a whole second, so that a tick lands exactly when the displayed
+ *  second changes instead of up to one tick interval later. */
+private fun msToNextWholeSecond(remainingMs: Long): Long = (remainingMs - 1) % MS_PER_SECOND + 1
