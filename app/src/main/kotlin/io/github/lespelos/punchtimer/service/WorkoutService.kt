@@ -130,8 +130,9 @@ class WorkoutService : Service() {
             is WorkoutState.Running -> {
                 val content = throttle.accept(state.toNotificationContent(repository.activeConfig.value)) ?: return
                 // Wall-clock end of the phase for the chip; kept out of NotificationContent so the
-                // throttle does not let every tick through. The timer itself runs on elapsedRealtime.
-                val endOfPhase = System.currentTimeMillis() + state.remainingMs
+                // throttle does not let every tick through. Based on the title's whole seconds so the
+                // chip and the title show the same time. The timer itself runs on elapsedRealtime.
+                val endOfPhase = content.chipEndOfPhaseMillis(System.currentTimeMillis())
                 val notification = buildWorkoutNotification(this, content, endOfPhase)
                 if (!isForeground) {
                     try {

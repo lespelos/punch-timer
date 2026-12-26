@@ -295,6 +295,15 @@ class WorkoutNotificationTest {
     }
 
     @Test
+    fun `chip end of phase is the shown whole seconds from now so title and chip agree`() {
+        // 23.4 s left shows "0:24" in the title (rounded up); the chip must read 0:24 too, not 0:23.
+        val content = WorkoutState.Running(Phase.WORK, 3, 12, 23_400, false).toNotificationContent(config)!!
+
+        assertEquals(24, content.seconds)
+        assertEquals(1_000_000L + 24_000L, content.chipEndOfPhaseMillis(nowMillis = 1_000_000L))
+    }
+
+    @Test
     fun `dismissal is off at first, set by dismiss and cleared by reset`() {
         val dismissal = NotificationDismissal()
         assertFalse(dismissal.isDismissed)

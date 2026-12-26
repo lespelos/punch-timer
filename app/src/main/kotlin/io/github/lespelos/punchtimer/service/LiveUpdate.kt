@@ -13,6 +13,15 @@ enum class NotificationChip {
 
 fun NotificationContent.chip() = if (isPaused) NotificationChip.PAUSED else NotificationChip.COUNTDOWN
 
+private const val MS_PER_SECOND = 1_000L
+
+/**
+ * Wall-clock end of the phase for the chip chronometer. Built from the whole seconds the title
+ * shows (rounded up), not from the exact remaining time: the chronometer truncates, so the exact
+ * value would read one second less than the title.
+ */
+fun NotificationContent.chipEndOfPhaseMillis(nowMillis: Long): Long = nowMillis + seconds * MS_PER_SECOND
+
 /**
  * Colour of the single progress segment on Android 16+, or null to leave the segment uncoloured:
  * while paused the neutral colour is near-black and would vanish on a dark notification.
