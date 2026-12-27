@@ -77,6 +77,29 @@ class DataStoreWorkoutSnapshotStoreTest {
         }
 
     @Test
+    fun `the measured totals round-trip`() =
+        runBlocking {
+            val measured = running.copy(completedPrepMs = 10_000, completedWorkMs = 360_000, completedRestMs = 120_000)
+
+            store.save(measured)
+
+            assertEquals(measured, store.load())
+        }
+
+    @Test
+    fun `a snapshot saved before the totals existed still loads, with zero totals`() =
+        runBlocking {
+            store.save(running.copy(completedPrepMs = 10_000, completedWorkMs = 360_000, completedRestMs = 120_000))
+            dataStore.edit {
+                it.remove(longPreferencesKey("completed_prep_ms"))
+                it.remove(longPreferencesKey("completed_work_ms"))
+                it.remove(longPreferencesKey("completed_rest_ms"))
+            }
+
+            assertEquals(running, store.load())
+        }
+
+    @Test
     fun `a paused snapshot round-trips`() =
         runBlocking {
             val paused = running.copy(pausedRemainingMs = 42_000L)

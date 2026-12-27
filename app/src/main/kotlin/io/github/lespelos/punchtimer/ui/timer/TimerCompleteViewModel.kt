@@ -3,36 +3,27 @@ package io.github.lespelos.punchtimer.ui.timer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.lespelos.punchtimer.core.data.SettingsRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-private const val MS_PER_SECOND = 1_000L
-
+/** Shows the time the finished workout actually took, as measured by the engine, never recomputed from
+ *  the saved settings (which can have changed, and know nothing of skipped phases). */
 @HiltViewModel
 class TimerCompleteViewModel
     @Inject
     constructor(
-        private val settingsRepository: SettingsRepository,
+        repository: WorkoutStateRepository,
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(TimerCompleteUiState())
-        val uiState: StateFlow<TimerCompleteUiState> = _uiState.asStateFlow()
-
-        init {
-            viewModelScope.launch {
-                val config = settingsRepository.workoutConfig.first()
-                val totalMs =
-                    config.prepDurationMs +
-                        config.rounds * config.workDurationMs +
-                        (config.rounds - 1).coerceAtLeast(0) * config.restDurationMs
-                _uiState.update {
-                    it.copy(rounds = config.rounds, totalDurationSeconds = (totalMs / MS_PER_SECOND).toInt())
-                }
-            }
-        }
+        val uiState: StateFlow<TimerCompleteUiState> =
+            repository.finishedWorkout
+                .map { it?.toCompleteUiState() ?: TimerCompleteUiState() }
+                .stateIn(
+                    viewModelScope,
+                    SharingStarted.Eagerly,
+                    repository.finishedWorkout.value?.toCompleteUiState() ?: TimerCompleteUiState(),
+                )
     }

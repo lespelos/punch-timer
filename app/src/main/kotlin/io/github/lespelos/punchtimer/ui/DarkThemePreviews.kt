@@ -23,8 +23,15 @@ import io.github.lespelos.punchtimer.ui.timer.TimerCompleteUiState
 private fun TimerCompleteDarkPreview() {
     PunchTimerTheme(theme = AppTheme.DARK) {
         TimerCompleteScreenContent(
-            uiState = TimerCompleteUiState(rounds = 12, totalDurationSeconds = 2_700),
+            uiState =
+                TimerCompleteUiState(
+                    rounds = 12,
+                    durationSeconds = 2_830,
+                    workSeconds = 2_160,
+                    restSeconds = 660,
+                ),
             onDone = {},
+            onStartAgain = {},
         )
     }
 }

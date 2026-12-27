@@ -102,8 +102,11 @@
   <string name="timer_stop_dialog_cancel">Keep going</string>
   <string name="timer_complete_title">Workout complete</string>
   <string name="timer_complete_done">Done</string>
-  <string name="timer_complete_rounds">%1$d rounds</string>
-  <string name="timer_complete_duration">Total: %1$s</string>
+  <string name="timer_complete_start_again">Start again</string>
+  <string name="timer_complete_summary_duration">Duration</string>
+  <string name="timer_complete_summary_work">Work</string>
+  <string name="timer_complete_summary_rest">Rest</string>
+  <string name="timer_complete_summary_description">%1$s: %2$s</string>
   <string name="onboarding_usp_title">We handle your music</string>
   <string name="onboarding_usp_body">PunchTimer automatically pauses and resumes your music between rounds, and ducks the volume for audio cues — so you never have to touch your player mid-workout.</string>
   <string name="onboarding_action_next">Next</string>

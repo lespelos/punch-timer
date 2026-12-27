@@ -88,7 +88,12 @@ class WorkoutService : Service() {
             ACTION_START ->
                 if (repository.state.value !is WorkoutState.Running) {
                     dismissal.reset()
-                    handleStart()
+                    handleStart(again = false)
+                }
+            ACTION_START_AGAIN ->
+                if (repository.state.value !is WorkoutState.Running) {
+                    dismissal.reset()
+                    handleStart(again = true)
                 }
             ACTION_NOTIFICATION_DISMISSED ->
                 // The workout, sounds and foreground service go on; only notify() stops. A stray
@@ -109,9 +114,15 @@ class WorkoutService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun handleStart() {
+    // `again`: the workout that just finished is repeated with the config it ran with, not whatever the
+    // settings say now (falling back to them if there is none, e.g. after a process kill).
+    private fun handleStart(again: Boolean) {
         serviceScope.launch {
-            val config = settingsRepository.workoutConfig.first()
+            val config =
+                repository.finishedWorkout.value
+                    ?.config
+                    ?.takeIf { again }
+                    ?: settingsRepository.workoutConfig.first()
             repository.start(config)
         }
     }
@@ -169,6 +180,7 @@ class WorkoutService : Service() {
 
     companion object {
         const val ACTION_START = "io.github.lespelos.punchtimer.action.START"
+        const val ACTION_START_AGAIN = "io.github.lespelos.punchtimer.action.START_AGAIN"
         const val ACTION_PAUSE = "io.github.lespelos.punchtimer.action.PAUSE"
         const val ACTION_RESUME = "io.github.lespelos.punchtimer.action.RESUME"
         const val ACTION_STOP = "io.github.lespelos.punchtimer.action.STOP"

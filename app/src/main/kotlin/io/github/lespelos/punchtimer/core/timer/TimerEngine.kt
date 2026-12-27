@@ -20,6 +20,7 @@ private const val EVENTS_BUFFER_CAPACITY = 8
 /** A paused snapshot older than this is treated as abandoned (or as predating a reboot) on restore. */
 const val MAX_PAUSED_SNAPSHOT_AGE_MS = 60 * 60 * 1000L
 
+@Suppress("TooManyFunctions") // the lifecycle calls plus the small accounting helpers share one lock
 class TimerEngine(
     private val config: WorkoutConfig,
     private val clock: Clock,
@@ -51,10 +52,19 @@ class TimerEngine(
     private var tickJob: Job? = null
     private var warningFiredThisPhase = false
 
+    // Time really spent in each phase type, for every phase that has ended (the current one is added
+    // when it ends). Written under `mutex` (or before the engine is shared); read through [summary].
+    private var prepMs = 0L
+    private var workMs = 0L
+    private var restMs = 0L
+
     fun start() {
         if (_state.value != WorkoutState.Idle) return
         phaseSequence = buildPhaseSequence(config)
         phaseIndex = -1
+        prepMs = 0
+        workMs = 0
+        restMs = 0
         advanceToNextPhase(isInitial = true)
     }
 
@@ -87,6 +97,13 @@ class TimerEngine(
             remaining = sequence[index].durationMs - elapsed
             phaseAnchorMs = now - elapsed
         }
+        prepMs = snapshot.completedPrepMs
+        workMs = snapshot.completedWorkMs
+        restMs = snapshot.completedRestMs
+        // Every phase fully elapsed while the process was dead was spent in full.
+        for (skipped in snapshot.phaseIndex until index) {
+            credit(sequence[skipped].phase, sequence[skipped].durationMs)
+        }
         phaseSequence = sequence
         phaseIndex = index
         // A warning already due when we come back would be stale (or was already fired before the kill).
@@ -108,8 +125,15 @@ class TimerEngine(
                 phaseAnchorMs = phaseAnchorMs,
                 pausedRemainingMs = if (current.isPaused) current.remainingMs else null,
                 savedAtMs = clock.elapsedRealtimeMs(),
+                completedPrepMs = prepMs,
+                completedWorkMs = workMs,
+                completedRestMs = restMs,
             )
         }
+
+    /** The config and the time actually spent so far, over the phases that have ended. Complete once the
+     *  state is [WorkoutState.Finished]. */
+    fun summary(): WorkoutSummary = WorkoutSummary(config, prepMs, workMs, restMs)
 
     suspend fun pause() =
         mutex.withLock {
@@ -164,6 +188,7 @@ class TimerEngine(
     // Never acquires `mutex` itself — always called from within a block that already holds it
     // (the tick loop, or skip()). Acquiring it here would self-deadlock (Mutex is not reentrant).
     private fun advanceToNextPhase(isInitial: Boolean) {
+        if (!isInitial) creditCurrentPhase()
         phaseIndex++
         val next = phaseSequence.getOrNull(phaseIndex)
         if (next == null) {
@@ -185,6 +210,27 @@ class TimerEngine(
             _events.tryEmit(TimerEvent.PhaseChanged(next.phase))
         }
         startTicking()
+    }
+
+    // Adds what the phase that is ending really lasted. Measured from the clock, never from ticks; a
+    // paused phase is frozen at its remaining time, and a late tick can never credit more than the phase.
+    private fun creditCurrentPhase() {
+        val spec = phaseSequence.getOrNull(phaseIndex) ?: return
+        val current = _state.value as? WorkoutState.Running ?: return
+        val elapsed =
+            if (current.isPaused) spec.durationMs - current.remainingMs else clock.elapsedRealtimeMs() - phaseAnchorMs
+        credit(spec.phase, elapsed.coerceIn(0, spec.durationMs))
+    }
+
+    private fun credit(
+        phase: Phase,
+        ms: Long,
+    ) {
+        when (phase) {
+            Phase.PREP -> prepMs += ms
+            Phase.WORK -> workMs += ms
+            Phase.REST -> restMs += ms
+        }
     }
 
     private fun startTicking() {
