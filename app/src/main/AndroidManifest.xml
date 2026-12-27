@@ -10,6 +10,10 @@
        workout is active with the screen off; see WorkoutWakeLock (issue #16 drift fix). -->
   <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+  <!-- Normal permission, no runtime prompt. Lets the workout notification be promoted to a Live Update
+       (status-bar chip, lock screen) on Android 16+; without it the normal notification is shown. -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
   <!-- Normal permission, granted automatically at install - no runtime prompt. Used for phase-change
        haptics (see WorkoutFeedback, issue #57). -->
   <uses-permission android:name="android.permission.VIBRATE" />
