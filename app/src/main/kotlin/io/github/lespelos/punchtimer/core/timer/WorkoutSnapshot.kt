@@ -10,11 +10,17 @@ package io.github.lespelos.punchtimer.core.timer
  *  @property phaseAnchorMs [Clock] time at which the current phase began (meaningless while paused)
  *  @property pausedRemainingMs time left in the current phase if paused, or null if running
  *  @property savedAtMs [Clock] time at which this snapshot was taken; used to reject paused
- *  snapshots that predate a reboot or were simply abandoned */
+ *  snapshots that predate a reboot or were simply abandoned
+ *  @property completedPrepMs time really spent in prep phases that ended before [phaseIndex]
+ *  @property completedWorkMs same for work phases (default 0: snapshots saved before this was measured)
+ *  @property completedRestMs same for rest phases */
 data class WorkoutSnapshot(
     val config: WorkoutConfig,
     val phaseIndex: Int,
     val phaseAnchorMs: Long,
     val pausedRemainingMs: Long?,
     val savedAtMs: Long,
+    val completedPrepMs: Long = 0,
+    val completedWorkMs: Long = 0,
+    val completedRestMs: Long = 0,
 )

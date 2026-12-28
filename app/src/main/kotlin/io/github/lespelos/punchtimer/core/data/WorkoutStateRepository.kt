@@ -6,6 +6,7 @@ import io.github.lespelos.punchtimer.core.timer.TimerEngine
 import io.github.lespelos.punchtimer.core.timer.TimerEvent
 import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
 import io.github.lespelos.punchtimer.core.timer.WorkoutState
+import io.github.lespelos.punchtimer.core.timer.WorkoutSummary
 import io.github.lespelos.punchtimer.di.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -52,6 +53,12 @@ class WorkoutStateRepository
         private val _activeConfig = MutableStateFlow<WorkoutConfig?>(null)
         val activeConfig: StateFlow<WorkoutConfig?> = _activeConfig.asStateFlow()
 
+        // What the last workout that ran to its end really took. Set just before the state becomes
+        // Finished and kept after stop() (which the Timer screen and the service call right away), so the
+        // complete screen can still show it; replaced by the next workout that finishes.
+        private val _finishedWorkout = MutableStateFlow<WorkoutSummary?>(null)
+        val finishedWorkout: StateFlow<WorkoutSummary?> = _finishedWorkout.asStateFlow()
+
         private var engine: TimerEngine? = null
         private var relayJob: Job? = null
 
@@ -92,10 +99,20 @@ class WorkoutStateRepository
             engine = newEngine
             relayJob =
                 scope.launch {
-                    launch { newEngine.state.collect { _state.value = it } }
+                    launch { newEngine.state.collect { publish(newEngine, it) } }
                     launch { persist(newEngine) }
                     newEngine.events.collect { _events.tryEmit(it) }
                 }
+        }
+
+        // The one way an engine state reaches `_state`: the summary is stored first so that nobody who sees
+        // Finished can find it missing.
+        private fun publish(
+            source: TimerEngine,
+            engineState: WorkoutState,
+        ) {
+            if (engineState is WorkoutState.Finished) _finishedWorkout.value = source.summary()
+            _state.value = engineState
         }
 
         private data class PersistKey(
@@ -127,19 +144,19 @@ class WorkoutStateRepository
         suspend fun pause() =
             engine?.let {
                 it.pause()
-                _state.value = it.state.value
+                publish(it, it.state.value)
             } ?: Unit
 
         suspend fun resume() =
             engine?.let {
                 it.resume()
-                _state.value = it.state.value
+                publish(it, it.state.value)
             } ?: Unit
 
         suspend fun skip() =
             engine?.let {
                 it.skip()
-                _state.value = it.state.value
+                publish(it, it.state.value)
             } ?: Unit
 
         suspend fun stop() = lifecycleMutex.withLock { stopLocked() }

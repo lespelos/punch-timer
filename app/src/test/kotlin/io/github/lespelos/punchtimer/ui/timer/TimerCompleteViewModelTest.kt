@@ -1,33 +1,32 @@
 package io.github.lespelos.punchtimer.ui.timer
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
-import io.github.lespelos.punchtimer.core.data.SettingsRepository
-import kotlinx.coroutines.CoroutineScope
+import io.github.lespelos.punchtimer.core.data.WorkoutStateRepository
+import io.github.lespelos.punchtimer.core.timer.TestClock
+import io.github.lespelos.punchtimer.core.timer.WorkoutConfig
+import io.github.lespelos.punchtimer.core.timer.advancePastEnd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerCompleteViewModelTest {
-    @get:Rule
-    val tempFolder = TemporaryFolder()
-
     private val testDispatcher = UnconfinedTestDispatcher()
-    private lateinit var repositoryJob: Job
+
+    // The issue's example: 12 rounds of 3:00, 1:00 rest, 0:10 prep.
+    private val config =
+        WorkoutConfig(rounds = 12, prepDurationMs = 10_000, workDurationMs = 180_000, restDurationMs = 60_000)
 
     @Before
     fun setUp() {
@@ -37,56 +36,83 @@ class TimerCompleteViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        if (::repositoryJob.isInitialized) {
-            repositoryJob.cancel()
-        }
     }
 
-    private fun createStore(
-        scope: CoroutineScope,
-        file: File,
-    ): DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
-
-    private fun createRepository(): SettingsRepository {
-        repositoryJob = Job()
-        val scope = CoroutineScope(testDispatcher + repositoryJob)
-        return SettingsRepository(
-            workoutConfigStore = createStore(scope, File(tempFolder.root, "workout_config.preferences_pb")),
-            musicSettingsStore = createStore(scope, File(tempFolder.root, "music_settings.preferences_pb")),
-            appSettingsStore = createStore(scope, File(tempFolder.root, "app_settings.preferences_pb")),
-        )
-    }
+    private fun TestScope.repository() = WorkoutStateRepository(TestClock(this), backgroundScope)
 
     @Test
-    fun `summary reflects rounds and total duration excluding trailing rest`() =
+    fun `shows nothing until a workout has finished`() =
         runTest(testDispatcher) {
-            val repository = createRepository()
-            repository.updateRounds(3)
-            repository.updatePrepDuration(10_000)
-            repository.updateWorkDuration(60_000)
-            repository.updateRestDuration(20_000)
+            val viewModel = TimerCompleteViewModel(repository())
 
-            val viewModel = TimerCompleteViewModel(repository)
-            val state = viewModel.uiState.first { it.rounds != 0 }
-
-            assertEquals(3, state.rounds)
-            // 10s prep + 3*60s work + 2*20s rest = 230s
-            assertEquals(230, state.totalDurationSeconds)
+            assertFalse(viewModel.uiState.value.hasSummary)
         }
 
     @Test
-    fun `single round excludes all rest from the total`() =
+    fun `a workout run to the end shows 12 rounds, 47 10, 36 00 and 11 00`() =
         runTest(testDispatcher) {
-            val repository = createRepository()
-            repository.updateRounds(1)
-            repository.updatePrepDuration(0)
-            repository.updateWorkDuration(180_000)
-            repository.updateRestDuration(60_000)
+            val repository = repository()
+            repository.start(config)
+            advancePastEnd()
+            repository.stop() // what the Timer screen and the service do right after Finished
 
+            val state = TimerCompleteViewModel(repository).uiState.value
+
+            assertEquals(12, state.rounds)
+            assertEquals(2_830, state.durationSeconds)
+            assertEquals(2_160, state.workSeconds)
+            assertEquals(660, state.restSeconds)
+            assertTrue(state.showRest)
+        }
+
+    @Test
+    fun `a rest skipped after 20 seconds shows 46 30 and 10 20`() =
+        runTest(testDispatcher) {
+            val repository = repository()
+            repository.start(config)
+            runCurrent()
+            advanceTimeBy(10_000 + 180_000 + 20_000)
+            runCurrent()
+            repository.skip()
+            advancePastEnd()
+
+            val state = TimerCompleteViewModel(repository).uiState.value
+
+            assertEquals(2_790, state.durationSeconds)
+            assertEquals(2_160, state.workSeconds)
+            assertEquals(620, state.restSeconds)
+        }
+
+    @Test
+    fun `five minutes paused do not count`() =
+        runTest(testDispatcher) {
+            val repository = repository()
+            repository.start(config)
+            runCurrent()
+            advanceTimeBy(10_000 + 90_000)
+            runCurrent()
+            repository.pause()
+            advanceTimeBy(300_000)
+            runCurrent()
+            repository.resume()
+            advancePastEnd()
+
+            val state = TimerCompleteViewModel(repository).uiState.value
+
+            assertEquals(2_830, state.durationSeconds)
+            assertEquals(2_160, state.workSeconds)
+            assertEquals(660, state.restSeconds)
+        }
+
+    @Test
+    fun `the screen follows a workout that finishes while it is open`() =
+        runTest(testDispatcher) {
+            val repository = repository()
             val viewModel = TimerCompleteViewModel(repository)
-            val state = viewModel.uiState.first { it.rounds != 0 }
+            repository.start(config.copy(rounds = 1, prepDurationMs = 0))
+            advancePastEnd()
 
-            assertEquals(1, state.rounds)
-            assertEquals(180, state.totalDurationSeconds)
+            assertEquals(1, viewModel.uiState.value.rounds)
+            assertEquals(180, viewModel.uiState.value.workSeconds)
         }
 }

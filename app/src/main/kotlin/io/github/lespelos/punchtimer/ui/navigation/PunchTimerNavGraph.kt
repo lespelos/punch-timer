@@ -51,7 +51,17 @@ fun PunchTimerNavGraph(
             )
         }
         composable(TIMER_COMPLETE_ROUTE) {
-            TimerCompleteScreen(onDone = { navController.popBackStack(HOME_ROUTE, inclusive = false) })
+            TimerCompleteScreen(
+                onDone = { navController.popBackStack(HOME_ROUTE, inclusive = false) },
+                // The finished screen is replaced, not stacked under the new workout: back from the Timer
+                // asks to end the workout, and from Home leaves the app.
+                onStartAgain = {
+                    navController.navigate(TIMER_ROUTE) {
+                        popUpTo(HOME_ROUTE)
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
         composable(SETTINGS_ROUTE) {
             SettingsScreen(onBack = { navController.popBackStack() })

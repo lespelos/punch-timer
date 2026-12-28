@@ -22,6 +22,9 @@ private val phaseIndexKey = intPreferencesKey("phase_index")
 private val phaseAnchorKey = longPreferencesKey("phase_anchor_ms")
 private val pausedRemainingKey = longPreferencesKey("paused_remaining_ms")
 private val savedAtKey = longPreferencesKey("saved_at_ms")
+private val completedPrepKey = longPreferencesKey("completed_prep_ms")
+private val completedWorkKey = longPreferencesKey("completed_work_ms")
+private val completedRestKey = longPreferencesKey("completed_rest_ms")
 
 /** Own DataStore file (not the user's workout-config one): the snapshot is a copy of the config
  *  *as the running workout was started with*, which must not follow later edits on the Home screen. */
@@ -49,6 +52,10 @@ class DataStoreWorkoutSnapshotStore
                     phaseAnchorMs = prefs[phaseAnchorKey] ?: return null,
                     pausedRemainingMs = prefs[pausedRemainingKey],
                     savedAtMs = prefs[savedAtKey] ?: return null,
+                    // Absent in snapshots saved before the totals were measured: read as nothing spent.
+                    completedPrepMs = prefs[completedPrepKey] ?: 0,
+                    completedWorkMs = prefs[completedWorkKey] ?: 0,
+                    completedRestMs = prefs[completedRestKey] ?: 0,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -68,6 +75,9 @@ class DataStoreWorkoutSnapshotStore
                 prefs[phaseIndexKey] = snapshot.phaseIndex
                 prefs[phaseAnchorKey] = snapshot.phaseAnchorMs
                 prefs[savedAtKey] = snapshot.savedAtMs
+                prefs[completedPrepKey] = snapshot.completedPrepMs
+                prefs[completedWorkKey] = snapshot.completedWorkMs
+                prefs[completedRestKey] = snapshot.completedRestMs
                 val paused = snapshot.pausedRemainingMs
                 if (paused != null) prefs[pausedRemainingKey] = paused else prefs.remove(pausedRemainingKey)
             }
