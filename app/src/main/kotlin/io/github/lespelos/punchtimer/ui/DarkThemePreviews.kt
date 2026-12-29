@@ -40,7 +40,7 @@ private fun TimerCompleteDarkPreview() {
 @Composable
 private fun OnboardingUspDarkPreview() {
     PunchTimerTheme(theme = AppTheme.DARK) {
-        OnboardingUspPage(onNext = {}, onSkip = {})
+        OnboardingUspPage(onNext = {})
     }
 }
 
