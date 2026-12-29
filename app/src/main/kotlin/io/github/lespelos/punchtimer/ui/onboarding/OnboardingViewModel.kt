@@ -24,6 +24,10 @@ class OnboardingViewModel
             _uiState.update { it.copy(page = OnboardingPage.PERMISSION) }
         }
 
+        fun onBackFromPermissionPage() {
+            _uiState.update { it.copy(page = OnboardingPage.USP) }
+        }
+
         fun onNotificationPermissionRequested() {
             viewModelScope.launch { settingsRepository.markNotificationPermissionRequested() }
         }

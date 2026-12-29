@@ -98,6 +98,27 @@ class OnboardingViewModelTest {
         }
 
     @Test
+    fun `back from the permission page returns to the USP page`() =
+        runTest(testDispatcher) {
+            val viewModel = OnboardingViewModel(createRepository())
+            viewModel.onNextFromUspPage()
+
+            viewModel.onBackFromPermissionPage()
+
+            assertEquals(OnboardingPage.USP, viewModel.uiState.value.page)
+        }
+
+    @Test
+    fun `back from the permission page does nothing on the USP page`() =
+        runTest(testDispatcher) {
+            val viewModel = OnboardingViewModel(createRepository())
+
+            viewModel.onBackFromPermissionPage()
+
+            assertEquals(OnboardingPage.USP, viewModel.uiState.value.page)
+        }
+
+    @Test
     fun `onOnboardingComplete marks onboarding seen even from the USP page`() =
         runTest(testDispatcher) {
             val repository = createRepository()
