@@ -40,8 +40,42 @@ class CueSoundPlayerTest {
         return SettingsRepository(workoutStore, musicStore, appStore)
     }
 
+    // FakeSoundPoolAdapter hands out sound ids 1, 2, ... in `load()` order, and the player loads
+    // `Cue.entries` in declaration order, so a cue's sound id is its ordinal + 1.
+    private fun soundId(cue: Cue) = cue.ordinal + 1
+
+    private fun ids(vararg cues: Cue) = cues.map(::soundId)
+
+    private fun FakeSoundPoolAdapter.playedWithoutTicks() = playedSoundIds.filter { it != soundId(Cue.COUNTDOWN_TICK) }
+
+    private fun config(
+        rounds: Int = 2,
+        prepMs: Long = 0,
+        workMs: Long = 10_000,
+        restMs: Long = 10_000,
+        warningOffsetMs: Long = 0,
+    ) = WorkoutConfig(
+        rounds = rounds,
+        prepDurationMs = prepMs,
+        workDurationMs = workMs,
+        restDurationMs = restMs,
+        warningOffsetMs = warningOffsetMs,
+    )
+
+    private fun TestScope.readyPlayer(
+        adapter: FakeSoundPoolAdapter,
+        settings: SettingsRepository = createSettingsRepository(),
+    ): WorkoutStateRepository {
+        val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
+        CueSoundPlayer(adapter, settings, repository, backgroundScope)
+        runCurrent()
+        adapter.completeAllLoads()
+        runCurrent()
+        return repository
+    }
+
     @Test
-    fun `construction preloads both cues`() =
+    fun `construction preloads every cue in declaration order`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
             val settings = createSettingsRepository()
@@ -49,7 +83,8 @@ class CueSoundPlayerTest {
 
             CueSoundPlayer(adapter, settings, repository, backgroundScope)
 
-            assertEquals(listOf(Cue.GONG.rawResId, Cue.BIP.rawResId), adapter.loadedResIds)
+            assertEquals(Cue.entries.map { it.rawResId }, adapter.loadedResIds)
+            assertEquals(6, adapter.loadedResIds.size)
         }
 
     @Test
@@ -59,18 +94,10 @@ class CueSoundPlayerTest {
             val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
             CueSoundPlayer(adapter, settings, repository, backgroundScope)
-            runCurrent() // loads are issued but NOT completed yet — this is the race window
+            runCurrent() // loads are issued but NOT completed yet: this is the race window
 
-            repository.start(
-                WorkoutConfig(
-                    rounds = 1,
-                    prepDurationMs = 0,
-                    workDurationMs = 5_000,
-                    restDurationMs = 0,
-                    warningOffsetMs = 1_000,
-                ),
-            )
-            advanceTimeBy(4_000) // remaining 1000ms, crosses the warning offset -> WarningReached
+            repository.start(config(rounds = 1, workMs = 5_000, restMs = 0, warningOffsetMs = 4_000))
+            advanceTimeBy(1_000) // remaining 4000ms, crosses the warning offset -> WarningReached
             runCurrent()
 
             assertTrue("play must not happen before load completes", adapter.playedSoundIds.isEmpty())
@@ -78,72 +105,137 @@ class CueSoundPlayerTest {
             adapter.completeAllLoads()
             runCurrent()
 
-            assertEquals(listOf(2), adapter.playedSoundIds) // BIP is issued second (GONG=1, BIP=2)
+            assertEquals(ids(Cue.WORK_WARNING), adapter.playedSoundIds)
         }
 
     @Test
-    fun `WarningReached maps to BIP and PhaseChanged maps to GONG, Finished plays nothing`() =
+    fun `work to rest plays ROUND_END and rest to work plays ROUND_START`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(workMs = 5_000, restMs = 5_000))
+            advanceTimeBy(5_000) // Work1 -> Rest1
+            runCurrent()
+            advanceTimeBy(5_000) // Rest1 -> Work2
+            runCurrent()
+
+            assertEquals(ids(Cue.ROUND_END, Cue.ROUND_START), adapter.playedWithoutTicks())
+        }
+
+    @Test
+    fun `prep to work plays ROUND_START`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(prepMs = 5_000))
+            advanceTimeBy(5_000) // Prep -> Work1
+            runCurrent()
+
+            assertEquals(ids(Cue.ROUND_START), adapter.playedWithoutTicks())
+        }
+
+    @Test
+    fun `finishing the workout plays WORKOUT_COMPLETE`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(rounds = 1, workMs = 5_000, restMs = 0))
+            advanceTimeBy(5_000) // Work1 -> Finished (no rest after the final round)
+            runCurrent()
+
+            assertEquals(ids(Cue.WORKOUT_COMPLETE), adapter.playedWithoutTicks())
+        }
+
+    @Test
+    fun `warning in work plays WORK_WARNING and warning in rest plays REST_WARNING`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(workMs = 10_000, restMs = 10_000, warningOffsetMs = 5_000))
+            advanceTimeBy(5_000) // Work1 remaining 5000: warning
+            runCurrent()
+            advanceTimeBy(5_000) // Work1 -> Rest1
+            runCurrent()
+            advanceTimeBy(5_000) // Rest1 remaining 5000: warning
+            runCurrent()
+
+            assertEquals(
+                ids(Cue.WORK_WARNING, Cue.ROUND_END, Cue.REST_WARNING),
+                adapter.playedWithoutTicks(),
+            )
+        }
+
+    @Test
+    fun `last three seconds of a phase each play one COUNTDOWN_TICK`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(rounds = 1, workMs = 10_000, restMs = 0))
+            advanceTimeBy(6_500) // remaining 3500: not yet
+            runCurrent()
+            assertTrue(adapter.playedSoundIds.isEmpty())
+
+            advanceTimeBy(500) // remaining 3000
+            runCurrent()
+            advanceTimeBy(1_000) // remaining 2000
+            runCurrent()
+            advanceTimeBy(1_000) // remaining 1000
+            runCurrent()
+            assertEquals(ids(Cue.COUNTDOWN_TICK, Cue.COUNTDOWN_TICK, Cue.COUNTDOWN_TICK), adapter.playedSoundIds)
+
+            advanceTimeBy(1_000) // Work1 -> Finished: no fourth tick, only the complete cue
+            runCurrent()
+            assertEquals(
+                ids(Cue.COUNTDOWN_TICK, Cue.COUNTDOWN_TICK, Cue.COUNTDOWN_TICK, Cue.WORKOUT_COMPLETE),
+                adapter.playedSoundIds,
+            )
+        }
+
+    @Test
+    fun `no tick while the workout is paused and none repeated after resume`() =
+        runTest {
+            val adapter = FakeSoundPoolAdapter()
+            val repository = readyPlayer(adapter)
+
+            repository.start(config(rounds = 1, workMs = 10_000, restMs = 0))
+            advanceTimeBy(7_000) // remaining 3000: first tick
+            runCurrent()
+            repository.pause()
+            runCurrent()
+            advanceTimeBy(5_000)
+            runCurrent()
+            repository.resume()
+            runCurrent()
+
+            assertEquals(ids(Cue.COUNTDOWN_TICK), adapter.playedSoundIds)
+        }
+
+    @Test
+    fun `a failed load leaves the other cues playable and does not wedge readiness`() =
         runTest {
             val adapter = FakeSoundPoolAdapter()
             val settings = createSettingsRepository()
             val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
             CueSoundPlayer(adapter, settings, repository, backgroundScope)
             runCurrent()
-            adapter.completeAllLoads()
+
+            adapter.completeLoad(Cue.ROUND_END.ordinal, status = 1) // ROUND_END fails
+            Cue.entries.filter { it != Cue.ROUND_END }.forEach { adapter.completeLoad(it.ordinal, status = 0) }
             runCurrent()
 
-            repository.start(
-                WorkoutConfig(
-                    rounds = 2,
-                    prepDurationMs = 0,
-                    workDurationMs = 1_000,
-                    restDurationMs = 1_000,
-                    warningOffsetMs = 0,
-                ),
-            )
-            advanceTimeBy(1_000) // Work1 -> Rest1 (PhaseChanged -> GONG)
+            repository.start(config(workMs = 5_000, restMs = 5_000, warningOffsetMs = 4_000))
+            advanceTimeBy(1_000) // Work1 remaining 4000: warning
             runCurrent()
-            advanceTimeBy(1_000) // Rest1 -> Work2 (PhaseChanged -> GONG)
-            runCurrent()
-            advanceTimeBy(1_000) // Work2 -> Finished (no cue)
-            runCurrent()
+            assertEquals(ids(Cue.WORK_WARNING), adapter.playedSoundIds)
 
-            assertEquals(listOf(1, 1), adapter.playedSoundIds) // GONG's id (1), played twice; Finished added nothing
-        }
-
-    @Test
-    fun `a failed load leaves the other cue playable and does not wedge readiness`() =
-        runTest {
-            val adapter = FakeSoundPoolAdapter()
-            val settings = createSettingsRepository()
-            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
-            CueSoundPlayer(adapter, settings, repository, backgroundScope)
+            advanceTimeBy(4_000) // Work1 -> Rest1: ROUND_END failed to load, silently no-ops (ticks aside)
             runCurrent()
-
-            adapter.completeLoad(0, status = 1) // GONG (loaded first) fails
-            adapter.completeLoad(1, status = 0) // BIP loads fine
-            runCurrent()
-
-            repository.start(
-                WorkoutConfig(
-                    rounds = 2,
-                    prepDurationMs = 0,
-                    workDurationMs = 2_000,
-                    restDurationMs = 1_000,
-                    warningOffsetMs = 500,
-                ),
-            )
-            // TimerEngine polls every 200ms (DEFAULT_TICK_INTERVAL_MS), it does not check continuously.
-            // remaining <= 500 is first observed at the tick landing on elapsed=1_600 (remaining=400),
-            // since ticks land on multiples of 200 and elapsed=1_500 itself is never itself sampled.
-            advanceTimeBy(1_600) // crosses the warning offset at the next 200ms tick -> WarningReached -> BIP
-            runCurrent()
-            assertEquals(listOf(2), adapter.playedSoundIds) // BIP still plays fine
-
-            // cumulative elapsed=2_000: Work1 -> Rest1, PhaseChanged -> GONG (failed load, silently no-ops)
-            advanceTimeBy(400)
-            runCurrent()
-            assertEquals(listOf(2), adapter.playedSoundIds) // no new entry: GONG unavailable, readiness wasn't wedged
+            assertEquals(ids(Cue.WORK_WARNING), adapter.playedWithoutTicks())
         }
 
     @Test
@@ -152,22 +244,10 @@ class CueSoundPlayerTest {
             val adapter = FakeSoundPoolAdapter()
             val settings = createSettingsRepository()
             settings.updateCueSoundsEnabled(false)
-            val repository = WorkoutStateRepository(TestClock(this), backgroundScope)
-            CueSoundPlayer(adapter, settings, repository, backgroundScope)
-            runCurrent()
-            adapter.completeAllLoads()
-            runCurrent()
+            val repository = readyPlayer(adapter, settings)
 
-            repository.start(
-                WorkoutConfig(
-                    rounds = 2,
-                    prepDurationMs = 0,
-                    workDurationMs = 1_000,
-                    restDurationMs = 1_000,
-                    warningOffsetMs = 0,
-                ),
-            )
-            advanceTimeBy(1_000) // would be PhaseChanged -> GONG if enabled
+            repository.start(config(rounds = 1, workMs = 5_000, restMs = 0, warningOffsetMs = 4_000))
+            advanceTimeBy(5_000) // warning, ticks and Finished would all play if enabled
             runCurrent()
 
             assertTrue(adapter.playedSoundIds.isEmpty())
